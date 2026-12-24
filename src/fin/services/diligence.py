@@ -102,7 +102,7 @@ def raise_query(
             sources=draft.source,
             question=draft.question,
         )
-        return [queries.format_query(row)]
+        return [queries.said(row)]
 
     args = {
         "company": company,
@@ -123,7 +123,7 @@ def edit_query(
     """`fin query edit`: new wording for a draft (E805 otherwise)."""
 
     def body(run: Run) -> list[str]:
-        return [queries.format_query(queries.edit(run, company, query_id, question))]
+        return [queries.said(queries.edit(run, company, query_id, question))]
 
     args = {"company": company, "id": query_id, "question": question, "via": via, "actor": actor}
     return perform(root, "query edit", args, body)

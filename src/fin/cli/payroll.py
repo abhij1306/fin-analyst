@@ -28,7 +28,7 @@ def confirm_unit(
     company: Annotated[
         str, typer.Argument(callback=check_company, help="Company name, e.g. kestrel.")
     ],
-    file: Annotated[str, typer.Argument(help="The payroll file's name or file_id.")],
+    files: Annotated[list[str], typer.Argument(help="Payroll files, each by its name or file_id.")],
     annual: Annotated[
         bool, typer.Option("--annual", help="The user says amounts are annual.")
     ] = False,
@@ -45,7 +45,7 @@ def confirm_unit(
         ),
     ] = None,
 ) -> None:
-    """Record the unit the user says a loaded payroll file's gross salary and CTC are in. Run it
+    """Record the unit the user says loaded payroll files' gross salary and CTC are in. Run it
     only when the user says which; fin warns at load when the amounts look monthly."""
     if [annual, monthly, months is not None].count(True) != 1:
         raise typer.BadParameter(
@@ -54,7 +54,13 @@ def confirm_unit(
     unit = "annual" if annual else "monthly"
     show(
         decisions.confirm_payroll_unit(
-            data_dir(), company, file, unit=unit, months=months, via="cli", actor=from_environment()
+            data_dir(),
+            company,
+            files,
+            unit=unit,
+            months=months,
+            via="cli",
+            actor=from_environment(),
         )
     )
 

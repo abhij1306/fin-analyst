@@ -100,6 +100,7 @@ from fin.fdd import gst, gstr2b
 from fin.findings import record
 from fin.ingest import sha256_of
 from fin.ingest_read import GivenUnit
+from fin.intake.store import date_told, keep_date
 from fin.paths import company_db_path
 from fin.periods import Calendar, month_end, months_between
 from fin.plain.load import NO_PROFILE, UNMASKED
@@ -200,7 +201,7 @@ def _load_payroll(
     insert_rows(
         con, "payroll_lines", payroll.rows(table, file, run.run_id, masker), payroll.COLUMNS
     )
-    return payroll.summary(con, company, file, masker)
+    return payroll.summary(con, company, file, masker, table.profile.columns)
 
 
 def _parts(
@@ -390,9 +391,9 @@ def ingest_source(
     swap: bool = False,
 ) -> Loaded:
     """Load one source file (see the module docstring), as many loads as it has periods or GST
-    returns; `as_on`: the date the user says it is as on, when it states none; `dry`: roll it back
-    and return the preview; `swap`: the user says its dates are day/month swapped
-    (`fin.extract.date_swap`). Raises E101-E105, E107, E803, E807, E808."""
+    returns; `as_on`: the date the user says it is as on, when it states none (kept for later
+    loads); `dry`: roll it back and return the preview; `swap`: the user says its dates are
+    day/month swapped (`fin.extract.date_swap`). Raises E101-E105, E107, E803, E807, E808."""
     sha256, told = sha256_of(path), Told(profile, Given(given, as_on), swap)
     read: list[Profile] = []
     loads: list[Loaded] = []
@@ -405,7 +406,10 @@ def ingest_source(
         engagement = require_open(con, company)
         refuse_duplicate(con, engagement, path.name, sha256, again=told.again)
         when = engagement, periods.read(con, config.fiscal_year_start_month)
-        for part in _parts(run, company, path, kind, told, when):
+        if as_on is not None:
+            keep_date(con, sha256, as_on, run.run_id)
+        dated = replace(told, given=Given(given, as_on or date_told(con, sha256)))
+        for part in _parts(run, company, path, kind, dated, when):
             source = path, sha256, kind
             loads.append(_load_part(run, company, con, source, part, when, told, notes, dry))
             read.append(part.covers[-1].profile)

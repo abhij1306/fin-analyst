@@ -11,6 +11,7 @@ from fin import actor
 from fin.audit.logger import Run, execute
 from fin.cli.core import app, check_optional_company
 from fin.output.as_json import echo, json_option
+from fin.output.listed import FullOption
 from fin.paths import data_dir
 from fin.playbook.entries import NewEntry
 from fin.services import playbook as services
@@ -33,14 +34,15 @@ def playbook_list(
     ] = None,
     topic: Annotated[str | None, typer.Option("--topic", help="Entries of one topic.")] = None,
     json_output: Annotated[bool, json_option("Print JSON.")] = False,
+    full: FullOption = False,
 ) -> None:
     """The entries in force for the company (its open engagement's and every company's), the
-    proposed ones, each rule's value with where it came from, and fin's settings beside them.
-    Claude runs it before a judgement call and follows the confirmed entries, naming them."""
+    proposed ones, the rules they set (--full: every rule and its value), and fin's settings beside
+    them. Claude runs it before a judgement call and follows the confirmed entries, naming them."""
 
     def body(run: Run) -> None:
         data = services.show(run.root, company, topic)
-        echo(data, "\n".join(services.format_show(data)), json_output)
+        echo(data, "\n".join(services.format_show(data, full=full)), json_output)
 
     execute("playbook list", {"company": company, "topic": topic, "json": json_output}, body)
 

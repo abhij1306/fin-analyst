@@ -19,7 +19,7 @@ from fin.intake.report import DATABOOK, as_data, format_report
 from fin.output.as_json import echo, json_option
 from fin.plain.load import TABLE, format_plan
 from fin.services.ingest import check, files_json, ingest_statements, outcome_object
-from fin.services.intake import folders, missing, named_kind, take_file, take_in
+from fin.services.intake import folders, in_unit, missing, named_kind, take_file, take_in
 from fin.services.loading import STATEMENTS, load_source
 from fin.services.profiles import format_preview
 from fin.verify import format_result, verify
@@ -28,12 +28,22 @@ DATED_KINDS = tuple(kind for kind in KINDS if kind not in ("registers", "bank"))
 JsonOption = Annotated[bool, json_option("Print one JSON object: one entry per file.")]
 
 
-def _take_in(run: Run, company: str, path: Path | None, force: bool, check_only: bool) -> None:
-    """Load what is new in a folder (without a path: the company's folders) and print the
-    summary."""
-    given = [path] if path is not None else folders(run.root, company)
-    reports = [take_in(run, company, p, force=force, check=check_only) for p in given]
-    gone = missing(run.root, company) if path is None else []
+def _take_in(
+    run: Run,
+    company: str,
+    path: Path | None,
+    force: bool,
+    check_only: bool,
+    unit: GivenUnit | None = None,
+) -> None:
+    """Load what is new in a folder (without a path: the company's folders), or with `unit` the
+    files held for want of one, and print the summary."""
+    if unit is not None:
+        reports = [in_unit(run, company, unit)]
+    else:
+        given = [path] if path is not None else folders(run.root, company)
+        reports = [take_in(run, company, p, force=force, check=check_only) for p in given]
+    gone = missing(run.root, company) if path is None and unit is None else []
     if run.as_json:
         data = {"folders": [as_data(r) for r in reports], "run_id": run.run_id}
         data |= {"missing_folders": gone} if gone else {}
@@ -129,8 +139,11 @@ def _check_usage(
         raise typer.BadParameter("--check does not take --force or --reading")
     if reading is not None and not one_file:
         raise typer.BadParameter("--reading needs PATH to be the one file it was read from")
-    if unit is not None and not one_file:
-        raise typer.BadParameter("--unit needs PATH to be the one file whose unit it answers")
+    if unit is not None and not one_file and (path is not None or force or checking):
+        raise typer.BadParameter(
+            "--unit needs PATH to be the one file whose unit it answers, or only the company: "
+            "every file held for want of a unit"
+        )
     if kind == "bank" and unit is not None:
         raise typer.BadParameter(
             "--kind bank does not take --unit: a statement is in its own currency"
@@ -227,7 +240,8 @@ def ingest(
             help="The unit, from the user, for a file whose statements name none (without it they "
             f"load as printed, held by a finding): {', '.join(UNIT_ANSWERS)}. Used only where no "
             "unit line is found (with --kind, over the profile's unit; a held copy of the same "
-            "file loads again); stored as given by the user. PATH must be one file.",
+            "file loads again); stored as given by the user. PATH is one file; without PATH, every "
+            "source file held for want of a unit.",
         ),
     ] = None,
     sheets: Annotated[
@@ -282,7 +296,7 @@ def ingest(
 
     def body(run: Run) -> None:
         if path is None or not path.is_file() or path.suffix.lower() in ARCHIVE_SUFFIXES:
-            _take_in(run, company, path, force, check_only)
+            _take_in(run, company, path, force, check_only, given)
         elif check_only:
             _check(run, company, path, kind, profile, given, named, swap_dates, day)
         elif kind is not None and kind != STATEMENTS:

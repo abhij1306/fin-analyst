@@ -57,7 +57,7 @@ Views, on the latest engagement (open or closed) and its annual periods, also in
   the lines using it NULL; a taxes-paid line not mapped is 0 only when CFO equals cash generated from operations.
 - They have a row per period in scope and scope (the scopes with metrics or adjustments in those periods, else the
   company's scopes, else standalone), so a period without data shows with NULLs. `fin engagement bridge` shows them in
-  the display unit (JSON in rupees); E803 when the company has no engagement.
+  the display unit (JSON in rupees), naming those with nothing filed in one line; E803 when the company has no engagement.
 
 - `adjusted_pl`: the P&L of the latest engagement's annual periods, reported and adjusted per account, period and scope
   (every annual account; a balance sheet or cash flow account is as reported with adjustment 0). Accepted adjustments
@@ -72,7 +72,8 @@ Views, on the latest engagement (open or closed) and its annual periods, also in
 
 Gates are approved in order. `fin gate approve` appends a `gate_approvals` row with the sha256 of the gate's inputs
 and a `gate` row to `diligence_events`; it refuses (E802, exit 3) while the checklist fails or an earlier gate is not
-approved. `fin gate status` says which input changed. A command whose gate is not approved refuses (E801, exit 3),
+approved. `fin gate status` says which input changed; it prints the checks that fail and counts those that pass
+(`--full` lists them). A command whose gate is not approved refuses (E801, exit 3),
 checked in the same transaction as its change.
 
 **Gates off for a test data folder** (owner, 2026-11-29): `config.toml [diligence] gates = "off"` lets every command that
@@ -410,8 +411,8 @@ neither a sales register nor a fixed-asset register is loaded.
   `sector_mix` (confirmed sector, else `unmapped`), `top_customer_trail` (each year's top customers, the rule
   `top_customers`, with their rank in every year, marked `new` or `lapsed`) and `customer_profile()` (customers and
   revenue by `size_bands`, tenure, product lines per customer and the cross-sell share, invoice location).
-- **Customer mapping** (optional: `fin status` counts sectors and revenue classes as waiting only once proposed): a registers load adds customers as pending; Claude proposes sectors (`fin map customers`),
-  the user decides (`fin review ... --customers [--sector]`, E868). A register "customer" that is not one (a rebate
+- **Customer mapping** (optional: `fin status` counts sectors and revenue classes as waiting only once proposed): a registers load adds customers as pending; Claude proposes sectors (`fin map customers`;
+  `--from-master` takes the industry a loaded customer master prints, but for a customer it gives two), the user decides (`fin review ... --customers [--sector]`, E868). A register "customer" that is not one (a rebate
   booked as a sale) is marked with `--non-customer` and left out of
   retention, cohorts, price/volume/mix and the customer count.
 - **Duplicates and groups**: `fin customers duplicates <co>` proposes merging customers whose real names match after
@@ -427,7 +428,7 @@ neither a sales register nor a fixed-asset register is loaded.
   inference.
 - **Revenue classes**: Claude proposes each product's class (`fin map products`: `own_service`, `resale`,
   `hardware`, `one_time`, `incentive`, `manufactured`: goods the company makes, not recurring, no purchase expected; stored as `one_time` with `own_goods`),
-  for one product, a name `pattern` (`Gear*`; `*`: all) or a `stock_group`, and whether it is recurring (`recurring`: true or false; a resold subscription
+  for one product, a listed `group`, a name `pattern` (`Gear*`; `*`: all) or a `stock_group`, and whether it is recurring (`recurring`: true or false; a resold subscription
   is `resale` and recurring), the user decides (`fin review ... --products [--class] [--recurring|--not-recurring]`,
   E877). `revenue_by_class` gives revenue, share and growth per class, recurring and not; a proposed class counts but
   is flagged provisional.
@@ -533,7 +534,8 @@ reads an empty snapshot as a payroll of 0: with no employee row the line is `not
 
 fin cannot know the unit, so it warns when the median gross salary or CTC is under the playbook rule
 `payroll_monthly_below` (Rs 1,50,000 by default; the warning names the rule and its source), at load, in
-`confirm-unit` and in G1. `fin payroll confirm-unit <co> <file> --annual|--monthly|--months <n>` records the user's
+`confirm-unit` and in G1. A salary column whose own header says annual or monthly is quoted in the question.
+`fin payroll confirm-unit <co> <file>... --annual|--monthly|--months <n>` records the user's
 answer (one per file, replaced by a later answer; E820 with no loaded payroll file); `--months 6` says each amount is
 the total of six months. G1 has one line per loaded payroll file: it passes on `annual`, and for the stub's file on the
 total of the stub's months; else it fails. fin never converts amounts.

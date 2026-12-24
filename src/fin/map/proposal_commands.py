@@ -12,11 +12,12 @@ from fin.audit.errors import InvalidMapping
 from fin.audit.logger import Run, execute
 from fin.diligence import customers, ledgers, product_classes, stock_groups
 from fin.diligence.customers import list_customers
+from fin.diligence.engagement import company_database
 from fin.diligence.ledgers import list_ledgers
 from fin.map.commands import CompanyArg, map_app
 from fin.map.review_commands import RUN_COLUMNS
 from fin.output.as_json import json_option
-from fin.output.listed import FullOption, echo_rows, slim
+from fin.output.listed import FullOption, brief, echo_rows, slim
 
 JsonOpt = Annotated[bool, json_option("Print the list as JSON (without FILE).")]
 
@@ -68,19 +69,43 @@ def map_customers(
         Path | None,
         typer.Argument(help="JSON list of proposals: {customer, sector, confidence, reason}."),
     ] = None,
+    master: Annotated[
+        bool,
+        typer.Option(
+            "--from-master",
+            help="Propose the industry a loaded customer master prints for each customer.",
+        ),
+    ] = False,
     json_output: JsonOpt = False,
     full: FullOption = False,
 ) -> None:
-    """Customer sectors, for the sector mix. Without FILE: list the customers (tokens) waiting for a
-    sector. With FILE: store Claude's proposals; nothing is confirmed (the user confirms them:
+    """Customer sectors, for the sector mix. Without FILE: how many customers (tokens) wait for a
+    sector and what names one (--full: each). With FILE, or --from-master: store the proposals;
+    nothing is confirmed (the user confirms them:
     `fin review confirm <co> <ids> --customers`)."""
 
+    if master and file is not None:
+        raise typer.BadParameter("give FILE or --from-master, not both")
+
     def body(run: Run) -> None:
+        if master:
+            count, found = customers.propose_from_master(run, company)
+            where = "no loaded table has a customer id and an industry"
+            if found is not None:
+                where = f"{found.column} in {found.file}; the user reviews them: "
+                where += f"`fin review list {company} --customers`"
+            typer.echo(f"{count} customer sector proposals stored: {where}")
+            return
         if file is None:
             rows = list_customers(run, company, True)
             rows = slim(rows, *RUN_COLUMNS) if json_output else rows
             text = customers.format_customer
-            echo_rows(rows, json_output, text, "no customers waiting", full)
+            if json_output or full:
+                echo_rows(rows, json_output, text, "no customers waiting", full)
+                return
+            with company_database(run, company) as con:
+                named = customers.from_master(con)
+            typer.echo("\n".join(customers.waiting_text(company, rows, named)))
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))
@@ -103,8 +128,9 @@ def map_products(
     file: Annotated[
         Path | None,
         typer.Argument(
-            help="JSON list of proposals: {product, class, recurring, confidence, reason}; pattern "
-            "('Gear*', '*': all) or stock_group in place of product covers many."
+            help="JSON list of proposals: {product, class, recurring, confidence, reason}; a "
+            "listed group, a pattern ('Gear*', '*': all) or stock_group in "
+            "place of product covers many."
         ),
     ] = None,
     json_output: JsonOpt = False,
@@ -113,16 +139,19 @@ def map_products(
     """Revenue classes of the register's products (own_service, resale, hardware, one_time,
     incentive, manufactured: goods the company makes), for revenue by class, and whether each
     recurs (recurring: true or false; a resold subscription is resale and recurring), for the
-    run-rate and retention. Without FILE: list the products waiting for a class. With FILE: store
-    Claude's proposals; nothing is confirmed (the user confirms them: `fin review confirm <co>
-    <ids> --products`)."""
+    run-rate and retention. Without FILE: list the products waiting for a class, by service type or
+    by name without its code. With FILE: store Claude's proposals; nothing is confirmed (the user
+    confirms them: `fin review confirm <co> <ids> --products`)."""
 
     def body(run: Run) -> None:
         if file is None:
             rows = product_classes.list_products(run, company, True)
             rows = slim(rows, *RUN_COLUMNS) if json_output else rows
-            text = product_classes.format_product
-            echo_rows(rows, json_output, text, "no products waiting", full)
+            if json_output:
+                echo_rows(rows, True, product_classes.format_product, "", full)
+            else:
+                lines = product_classes.by_family(rows, full)
+                typer.echo("\n".join(lines if full else brief(lines, "`--full`")))
             return
         try:
             proposals = json.loads(file.read_text(encoding="utf-8"))

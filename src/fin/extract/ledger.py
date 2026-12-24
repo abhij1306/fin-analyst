@@ -36,15 +36,15 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from fin.actor import label
 from fin.audit.errors import SourcePeriodInvalid
-from fin.extract.excel import open_workbook
 from fin.extract.headers import Header, find_header, header_texts
 from fin.extract.profile_fields import GST_RETURNS
 from fin.extract.profile_store import Choice, candidates
-from fin.extract.profiles import Profile, as_argument, no_profile, norm, replace_profile
+from fin.extract.profiles import Profile, no_profile, norm, replace_profile
 from fin.extract.returns import return_named
 from fin.extract.shown import SEARCH_ROWS, shown
 from fin.extract.source_period import cell_text, parse_date, period_in
 from fin.extract.units import rupees_per_unit, source_figure, to_rupees, unit_in
+from fin.extract.workbook import open_workbook
 from fin.ingest_read import GivenUnit
 from fin.unread import Unreadable, note
 
@@ -377,11 +377,10 @@ def resolve_unit(
     note(
         name,
         "unit_not_stated",
-        f"{name}: no unit line above its column header and the profile {profile.name} states no "
-        "unit; its amounts are loaded as printed, in rupees, and the file is held. Ask the user "
-        "which unit they are in and load it again in that unit (it supersedes this copy): "
-        f"fin ingest {company or '<company>'} {as_argument(path)} --kind {profile.kind} "
-        "--unit lakhs|crores|millions|thousands|rupees",
+        f"{name}: no unit line above its column header: loaded as printed, in rupees, and held. "
+        f"Ask the user the unit; `fin ingest {company or '<company>'} --unit "
+        "rupees|lakhs|crores|millions|thousands` loads every such file again in it (one file: "
+        f"`fin ingest {company or '<company>'} <file> --kind {profile.kind} --unit ...`)",
     )
     return 1, "no unit stated: amounts as printed"
 

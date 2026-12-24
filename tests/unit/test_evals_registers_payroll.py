@@ -105,7 +105,7 @@ def test_init_lists_each_total_with_its_source(root: Path) -> None:
 
 def test_counts_show_the_confirmed_unit_and_the_bundle_keeps_the_kind(root: Path) -> None:
     run = Run("t", {}, root)
-    confirm_unit(run, "acme", "payroll.xlsx", "annual")
+    confirm_unit(run, "acme", ["payroll.xlsx"], "annual")
     golden(root, ("register_total", "sales", "1"))
 
     md, js = make_bundle(run, "acme", False)

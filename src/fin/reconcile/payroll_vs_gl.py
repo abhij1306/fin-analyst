@@ -112,7 +112,7 @@ def payroll_vs_gl(
             what, flag = (f"the total of {period}'s months", "--months <n>")
         raise ReconCannotRun(
             f"{company} {period}: the payroll file {payroll[1]} is not confirmed {what} "
-            f"(`fin payroll confirm-unit {company} {payroll[1]} {flag}`, when the user says "
+            f"(`fin payroll confirm-unit {company} {payroll[0]} {flag}`, when the user says "
             "so); nothing recorded"
         )
     rows = con.execute(

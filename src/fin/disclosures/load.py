@@ -25,7 +25,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence.engagement import company_database, require_open, rupees
 from fin.diligence.mask import Parties
 from fin.disclosures import form_26as
-from fin.disclosures.reading import KINDS, read_rows
+from fin.disclosures.reading import BOOKS, KINDS, read_rows
 from fin.evidence import shown
 from fin.extract.profiles import norm
 from fin.reconcile import periods_of
@@ -113,7 +113,7 @@ def load(run: Run, company: str, path: Path, reading: Path | None = None) -> lis
             f"{len(rows)} items read from {path.name} loaded",
             context={"company": company, "file_id": new[0]},
         )
-        return read(con, engagement_id)
+        return [r for r in read(con, engagement_id) if r["file_id"] == new[0]]
 
 
 def read(
@@ -179,19 +179,42 @@ def _fields(row: dict[str, Any]) -> list[str]:
 
 
 def format_schedules(rows: list[dict[str, Any]]) -> str:
-    """One block per kind (a schedule), each row with its source, marked not verified."""
+    """One block per kind (a schedule), its file named once when it is one; then who read them
+    (a row of fin's own is marked when others are not)."""
+    readers = {row["read_by"] for row in rows}
+    told = sorted(label(reader) for reader in readers - {FIN})
     out: list[str] = []
     for kind in KINDS:
         chosen = [row for row in rows if row["kind"] == kind]
         if not chosen:
             continue
-        out.append(f"{kind} ({len(chosen)})")
+        files = {row["file_name"] for row in chosen}
+        one = f", {files.pop()}" if len(files) == 1 else ""
+        out.append(f"{kind} ({len(chosen)}){one}")
         for row in chosen:
             party = f" {row['counterparty']}" if row["counterparty"] else ""
             fields = "".join(f", {field}" for field in _fields(row))
+            place = row["read_at"] if one else f"{row['file_name']} {row['read_at']}"
+            place += ", read by fin" if told and row["read_by"] == FIN else ""
             out.append(
                 f"  #{row['disclosure_id']} {row['period']}{party}: {row['nature']}{fields} "
-                f"({row['file_name']} {row['read_at']}, read by {label(row['read_by'])}"
-                f"{'' if row['read_by'] == FIN else ', not verified'})"
+                f"({place})"
             )
-    return "\n".join(out) or "no disclosures"
+    if not out:
+        return "no disclosures"
+    others = "the others " if told and FIN in readers else ""
+    last = f"{others}read by {', '.join(told)}, not verified" if told else "read by fin"
+    return "\n".join([*out, last])
+
+
+UNCOMPARED = (
+    "{n} related party transactions have no `books` value, so the rpt_vs_books comparison cannot "
+    "use them: add `books` ({books}; a debit or credit also needs `ledger`) "
+    "and load the reading again"
+)
+
+
+def uncompared(rows: list[dict[str, Any]]) -> list[str]:
+    """What a load says of related party transactions no comparison can use (no `books`)."""
+    n = sum(r["kind"] == "related_party_transaction" and r["books"] is None for r in rows)
+    return [UNCOMPARED.format(n=n, books=", ".join(BOOKS))] if n else []

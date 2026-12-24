@@ -23,13 +23,14 @@ from zipfile import is_zipfile
 from openpyxl.workbook.workbook import Workbook
 
 from fin.audit.errors import DocumentFailure, FinError, NoTablesFound
-from fin.extract.excel import extract_workbook, open_workbook
+from fin.extract.excel import extract_workbook
 from fin.extract.ledger import best, read_period
 from fin.extract.pdf import extract_pdf
 from fin.extract.profile_store import candidates
 from fin.extract.profiles import KINDS, Profile, norm
 from fin.extract.quick import head_of
 from fin.extract.registers import best_fit
+from fin.extract.workbook import open_workbook
 from fin.ingest_read import EXCEL_SUFFIXES, NOT_STATED
 from fin.periods import Calendar
 from fin.plain.words import TEXT_SUFFIXES
@@ -72,8 +73,8 @@ REASONS = {
     ),
     "no_layout": (
         "its headers fit no layout fin knows and it has no statement sheet",
-        "if it is a source export: fin drafts a column profile (fin profile propose <company> "
-        "<file>), the user confirms it, then this command again",
+        "fin drafts a column profile for each (`fin profile propose <company>`), the user confirms "
+        "them, then this command again",
     ),
     "words": (
         "a Word or PowerPoint file: its text",

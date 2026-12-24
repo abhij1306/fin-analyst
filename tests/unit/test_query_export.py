@@ -58,7 +58,7 @@ def root(template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     ledgers.propose(run(data), "acme", proposals)
     ids = [r["ledger_id"] for r in ledgers.list_ledgers(run(data), "acme")]
     ledgers.confirm(run(data), "acme", ids, actor=USER)
-    payroll.confirm_unit(run(data), "acme", "payroll.xlsx", "annual")
+    payroll.confirm_unit(run(data), "acme", ["payroll.xlsx"], "annual")
     return data
 
 

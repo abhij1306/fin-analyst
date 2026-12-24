@@ -7,8 +7,9 @@ Report for: $ARGUMENTS. fin builds every table; you write the words.
 
 1. `uv run fin report <company>` with the options given (keep them on every run; `--drafts` only when asked).
    `stub_written`: go on. `made`: a narrative exists; ask before rewriting it.
-2. Read `report.md`; it has all you need, so run no queries.
-3. Fill `narrative.md` under its `## ` headings. The comment at its top has the rules and every reference.
+2. Write from the `facts` it prints: each section's figures by the name that cites them, and its first rows. Do not read
+   `report.md` or run queries. `--facts` prints them again once a narrative exists.
+3. Fill `narrative.md` under its `## ` headings. The comment at its top has the rules.
    - Never type a number: `{{metric:ebitda_margin:FY25}}`, `{{fact:revenue:FY25}}`, `{{figure:adjusted_ebitda:FY25}}`.
      Cite both values, never a difference you worked out.
    - Summary: what matters most in a few sentences. Findings: each neutrally, with document, line and period, used as

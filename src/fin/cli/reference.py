@@ -160,7 +160,7 @@ def query_command(
     """Draft a query on a difference, with both sources; the user approves it."""
 
     def body(run: Run) -> None:
-        typer.echo(queries.format_query(handoff.raise_query(run, company, value_id, question)))
+        typer.echo(queries.said(handoff.raise_query(run, company, value_id, question)))
 
     execute(
         "reference query", {"company": company, "value_id": value_id, "question": question}, body

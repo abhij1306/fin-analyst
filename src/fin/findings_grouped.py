@@ -1,18 +1,22 @@
 """Findings as they are listed: many of one kind on one file are one row with how many there are and
 the first as the example, so a day book with 13,000 rows left out is a line to read and one decision
-to take. `fin findings list` and the deal page show these rows; `fin findings list <co> --file
-<name> --kind <kind>` lists each finding of one, and `fin findings accept` takes the same two."""
+to take. `fin findings list` (the open ones by file, the accepted ones counted) and the deal page
+show these rows; `fin findings list <co> --file <name> --kind <kind>` lists each finding of one, and
+`fin findings accept` takes the same two, or the ids."""
 
-import shlex
+from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
 from fin.audit.errors import FindingNotOpen
 from fin.audit.logger import Run
-from fin.findings import ACROSS, format_finding, list_findings
+from fin.findings import ACROSS, format_finding, list_findings, located
+from fin.ids import spelled
 
 FEW = 3
 """As many findings of one kind on one file are listed each on its own."""
+FEW_IDS = 60
+FILED = "; rows kept as filed"
 GROUP = ("company", "status", "doc_id", "file_id", "file_name", "check_name", "finding")
 
 
@@ -49,18 +53,32 @@ def of_kind(
     ]
 
 
-def format_row(row: dict[str, Any], listed: set[str] | None = None) -> str:
-    """A finding (`format_finding`), or a row of `grouped` in one line and the commands for it."""
-    if "count" not in row:
-        return format_finding(row, listed)
-    head = format_finding({**row, "mappings": None}).splitlines()[0]
-    first, _, rest = head.partition(" ")
-    which = f"{row['company']} --file {shlex.quote(row['file_name'])} --kind {kind_name(row)}"
-    verbs = "list|accept" if row["status"] == "open" else "list"
-    return (
-        f"{first} to #{row['ids'][-1]}, {row['count']:,} of {kind_name(row)}, e.g. {rest}\n"
-        f"    list each, or save all as is: `fin findings {verbs} {which}`"
-    )
+def format_open(rows: list[dict[str, Any]]) -> list[str]:
+    """The open findings of `grouped`, under the file each is on: what it says and the figures;
+    then the accepted ones by kind."""
+    lines: list[str] = []
+    at = None
+    listed: set[str] = set()
+    for row in (r for r in rows if r["status"] == "open"):
+        where = f"{row['company']}/{located(row)}"
+        lines += [f"{where}:"] if where != at else []
+        at = where
+        said = row["message"].removeprefix(f"{row['file_name']}: ").removesuffix(FILED)
+        if "count" in row:
+            ids = spelled(row["ids"])
+            which = ids if len(ids) <= FEW_IDS else f"{ids} (--file and --kind take them all)"
+            lines.append(f"  #{which}: {row['count']:,} {kind_name(row)}, e.g. {said}")
+            continue
+        lines.append(f"  #{row['finding_id']} {row['code'] or row['finding']}: {said}")
+        lines += [f"  {text.strip()}" for text in format_finding(row, listed).splitlines()[1:]]
+    kinds = Counter[str]()
+    for row in rows:
+        if row["status"] == "accepted":
+            kinds[kind_name(row)] += row.get("count", 1)
+    if kinds:
+        said = ", ".join(f"{count} {kind}" for kind, count in kinds.items())
+        lines.append(f"accepted as filed: {said} (`--full` lists each)")
+    return lines
 
 
 def open_ids(run: Run, company: str, file: str | None, kind: str | None) -> list[int]:
@@ -69,7 +87,8 @@ def open_ids(run: Run, company: str, file: str | None, kind: str | None) -> list
     ids = [r["finding_id"] for r in rows if r["status"] == "open"]
     if not ids:
         raise FindingNotOpen(
-            f"{company} has no open finding of kind {kind} on {file}; nothing accepted"
+            f"{company} has no open finding{f' of kind {kind}' if kind else ''}"
+            f"{f' on {file}' if file else ''}; nothing accepted"
         )
     return ids
 

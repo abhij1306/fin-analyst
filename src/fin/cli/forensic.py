@@ -65,14 +65,19 @@ def forensic_status(company: CompanyArg, json_output: JsonOption = False) -> Non
     execute("forensic status", {"company": company, "json": json_output}, body)
 
 
+FLAGS_ROOM = 3_000
+"""Characters of flags printed without `--full`: the first 15 or so."""
+
+
 def flag_line(row: dict) -> str:  # type: ignore[type-arg]
     query = f"; query #{row['query_id']} ({row['query_status']})" if row.get("query_id") else ""
     stale = " [stale]" if row["stale"] else ""
     over = "" if row["over_threshold"] else " (below the threshold)"
     related = f" [related: {row['related']}]" if row["related"] else ""
+    ledger = f" {row['ledger']}:" if row["ledger"] else ""
     return (
-        f"#{row['flag_id']} {row['test']} {row['period']}{stale}: {rupees(row['amount'])}{over} "
-        f"{row['ledger'] or ''}{related} - {row['reason']} [{row['source']}]{query}"
+        f"#{row['flag_id']} {row['test']} {row['period']}{stale}: {rupees(row['amount'])}{over};"
+        f"{ledger}{related} {row['reason']} [{row['source']}]{query}"
     )
 
 
@@ -94,7 +99,7 @@ def forensic_flags(
         rows = services.read_flags(
             run, data_dir(), company, test=test, period=period, over_threshold=over_threshold
         )
-        echo_rows(rows, json_output, flag_line, "no flags", full)
+        echo_rows(rows, json_output, flag_line, "no flags", full, FLAGS_ROOM)
 
     args = {"company": company, "test": test, "period": period, "over": over_threshold}
     execute("forensic flags", {**args, "json": json_output}, body)

@@ -16,8 +16,8 @@ from fin.audit.errors import FigureReferenceUnknown, ReportRenderFailed
 from fin.config import Display
 from fin.display import money
 from fin.report import dd_tables as t
+from fin.report import facts, forensic_section, qoe_checks_section
 from fin.report import fdd_tables as f
-from fin.report import forensic_section, qoe_checks_section
 from fin.report.analyses_section import analyses_section
 from fin.report.data import fact_row
 from fin.report.dd_data import FIGURES
@@ -59,7 +59,7 @@ SCOPE = (
 @dataclass(frozen=True)
 class Section:
     """One section: its title, its text under the narrative, and the metrics its table shows (for
-    the narrative stub)."""
+    `fin.report.facts`)."""
 
     title: str
     text: str
@@ -351,33 +351,22 @@ def build(
     return _join(*parts, _appendix(data, u)) + "\n", values
 
 
+def narrative_facts(data: Data, u: Display) -> list[str]:
+    """What `/report` writes from (`fin.report.facts`)."""
+
+    def value(kind: str, name: str, period: str) -> tuple[str, str]:
+        return _reference_value(data, kind, name, period, u)
+
+    return facts.lines(_sections(data, u), data, u, value)
+
+
 def stub(company: str, scope: str, u: Display, data: Data) -> str:
-    """The narrative stub: instructions in an HTML comment, then one heading per section, a metric
-    section's with what its metrics mean."""
-    s, e = data["statements"], data["engagement"]
-    lines = []
-    if s:
-        lines += [
-            "References to the statements' figures, {{metric:<metric>:<period>}} and "
-            "{{fact:<account>:<period>}}:",
-            f"  Periods: {', '.join(s['periods'])}",
-            f"  Metrics: {', '.join(sorted(s['metrics']))}",
-            f"  Accounts: {', '.join(sorted({row['account'] for row in s['facts']}))}",
-        ]
-    if e:
-        lines += [
-            "References to the engagement's figures, {{figure:<name>:<period>}}:",
-            f"  Periods: {', '.join(e['periods_shown'])}",
-            f"  Figures: {', '.join(sorted(ALL_FIGURES))}",
-        ]
-    named = "\n".join(lines)
-    headings = "\n\n".join(
-        f"## {section.title}\n{_meanings(section, s)}" for section in _sections(data, u)
-    )
+    """The narrative stub: instructions in an HTML comment, then one heading per section."""
+    headings = "\n\n".join(f"## {section.title}\n" for section in _sections(data, u))
     return f"""<!--
-Narrative for the {company} ({scope}) findings document. report.md, next to this file, already has
-every table: read it, write a few sentences under each heading that needs them, then run
-`uv run fin report {company}` again.
+Narrative for the {company} ({scope}) findings document. Every table is in it already: write a few
+sentences under each heading that needs them, from the facts `fin report` printed, then run
+it again.
 
 Rules (checked before anything is written):
 - Describe what the figures show: no recommendation, no valuation, no rating of the company, no buy
@@ -391,18 +380,6 @@ Rules (checked before anything is written):
 - Keep the headings as they are; one with nothing to say stays empty. Use ### below them. A section
   of your own is a new `## <Title>` (no digits); it comes after the fixed sections.
 - This comment is not in the document.
-
-{named}
 -->
 
 {headings}"""
-
-
-def _meanings(section: Section, statements: Data | None) -> str:
-    if not section.metrics or statements is None:
-        return ""
-    info = statements["metric_info"]
-    listed = "\n".join(
-        f"- {info[m]['label']} ({m}): {info[m]['definition']}" for m in section.metrics
-    )
-    return f"<!-- What this section's table shows:\n{listed.replace('--', '- -')}\n-->\n"

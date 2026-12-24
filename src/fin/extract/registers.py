@@ -20,7 +20,6 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from fin.extract.excel import open_workbook
 from fin.extract.headers import Header, find_header, header_texts
 from fin.extract.ledger import (
     NOTHING_GIVEN,
@@ -36,6 +35,7 @@ from fin.extract.profile_fields import REGISTER_REQUIRED
 from fin.extract.profile_store import Choice, candidates
 from fin.extract.profiles import Profile, no_profile, replace_profile
 from fin.extract.shown import shown
+from fin.extract.workbook import open_workbook
 
 Sheets = list[tuple[Worksheet, tuple[int, dict[int, str]]]]
 Found = dict[str, Sheets]

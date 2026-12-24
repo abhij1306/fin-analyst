@@ -14,6 +14,7 @@ from fin.output.listed import few
 
 SHOWN = 8
 WIDTH = 220
+LEFT_OUT = "columns not mapped (not stored)"
 DATABOOK = "reference_databook"
 ACTION = re.compile(r"`fin |not mapped|not confirmed|missing|\bE\d{3}\b")
 SAID_BELOW = re.compile(r"`fin (map|findings list) ")
@@ -23,11 +24,12 @@ STATES += ("to load", "removed by you", "not loaded", "copy", "archive")
 
 @dataclass(frozen=True)
 class Report:
-    """One run over a folder: its files, where each content was loaded before (`before`), what this
-    run loaded, and what waits for the user afterwards. `check`: nothing was loaded."""
+    """One run over a folder (`taken`: "in <folder>"): its files, where each content was loaded
+    before (`before`), what this run loaded, and what waits for the user afterwards. `check`:
+    nothing was loaded."""
 
     company: str
-    folder: str
+    taken: str
     files: list[File]
     before: Loads
     done: dict[str, Load]
@@ -89,7 +91,7 @@ def format_report(r: Report) -> list[str]:
         by.setdefault(state, []).append(f)
     counts = ", ".join(f"{len(by[s])} {s}" for s in STATES if s in by and s != "archive")
     total = len(states) - len(by.get("archive", []))
-    out = [f"{r.company}: {total} files in {r.folder}: {counts or 'nothing to load'}"]
+    out = [f"{r.company}: {total} files {r.taken}: {counts or 'nothing to load'}"]
     for state in ("loaded", "to load"):
         known = [
             (f, r.done[f.location].outcome.periods if f.location in r.done else ())
@@ -106,8 +108,7 @@ def format_report(r: Report) -> list[str]:
         out += [
             "need an open engagement: "
             + ", ".join(k.strip() for k in _by_kind([(f, ()) for f in waits])),
-            f"  next: fin engagement open {r.company} --periods <years, e.g. FY24,FY25>, then this "
-            "command again",
+            f"  next: {_open(r.company)}, then this command again",
         ]
     out += _changed(r)
     out += _tables(r, by.get(TABLES, []))
@@ -126,6 +127,13 @@ def format_report(r: Report) -> list[str]:
     if r.check:
         out = [hide_numbers(line) for line in out] + ["nothing loaded (--check)"]
     return out
+
+
+def _open(company: str) -> str:
+    return (
+        f"ask for the years and any part year, `fin engagement open {company} --periods "
+        "FY24,FY25 [--stub FY26-H1]`"
+    )
 
 
 def _text(r: Report, f: File) -> str:
@@ -204,7 +212,8 @@ def _tables(r: Report, files: list[File]) -> list[str]:
     if waiting:
         out.append("would load as their kind with a column profile (kind by the file's name):")
         out += [f"  {kind} {len(names)}: {few(names)}" for kind, names in waiting.items()]
-        out.append(f"  next: {REASONS['no_layout'][1].replace('<company>', r.company)}")
+        first = "" if r.before.engagement else f"{_open(r.company)}; then "
+        out.append(f"  next: {first}{REASONS['no_layout'][1].replace('<company>', r.company)}")
     return out + _not_loaded(unsure, r.company)
 
 
@@ -232,7 +241,12 @@ def _notes(r: Report) -> list[str]:
         for text in (*done.lines, *done.outcome.text.splitlines()[1:]):
             if ACTION.search(text) and not SAID_BELOW.search(text):
                 notes.setdefault(_clip(text), []).append(f.name)
-    return [f"note: {few(names, SHOWN)}: {text}" for text, names in notes.items()]
+    out = [f"note: {few(names, SHOWN)}: {text}" for text, names in notes.items()]
+    if any(LEFT_OUT in text for text in notes):
+        out.append(
+            f"to keep such columns too, for `fin sql`: `fin ingest {r.company} <file> --kind table`"
+        )
+    return out
 
 
 def as_data(r: Report) -> dict[str, Any]:

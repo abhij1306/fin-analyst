@@ -36,7 +36,7 @@ def load(root: Path, path: Path) -> list[str]:
 
 
 def confirm(root: Path, ref: str, unit: str) -> list[str]:
-    return payroll.confirm_unit(Run("payroll confirm-unit", {}, root), "acme", ref, unit)
+    return payroll.confirm_unit(Run("payroll confirm-unit", {}, root), "acme", [ref], unit)
 
 
 def g1_payroll_lines(root: Path) -> list[dict[str, Any]]:
@@ -89,7 +89,7 @@ def test_amounts_that_look_monthly_are_warned_about(root: Path, tmp_path: Path) 
         "WARNING: the amounts look monthly (median gross Rs 125,000 and CTC Rs 142,500; "
         "under Rs 150,000: payroll_monthly_below = 150000 (fin's default))"
     )
-    assert "fin payroll confirm-unit acme payroll.xlsx --annual|--monthly|--months <n>" in lines[-1]
+    assert "fin payroll confirm-unit acme 1 --annual|--monthly|--months <n>" in lines[-1]
 
 
 def test_unit_is_confirmed_by_the_user_and_gate_g1_waits_for_it(root: Path, tmp_path: Path) -> None:

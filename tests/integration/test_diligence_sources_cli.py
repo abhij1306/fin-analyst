@@ -44,8 +44,8 @@ def test_source_files_load_with_ledgers_as_filed(root: Path, tmp_path: Path) -> 
     assert "1 ledgers not in the FY25 trial balance: Neem Consulting" in vouchers.stdout
     assert "trial balance ledgers are missing from it" in vouchers.stdout
     assert findings.stdout.startswith(
-        "#1 open tb_group_sum acme/tb.xlsx (source file_id 1): trial balance FY25: group "
-        "'Sundry Debtors' net closing balance"
+        "acme/tb.xlsx (source file_id 1):\n"
+        "  #1 group_not_sum_of_ledgers: trial balance FY25: group 'Sundry Debtors' net closi"
     )
     assert json.loads(entries.stdout)["rows"][:2] == [
         {"ledger": CUSTOMERS[0], "particulars": "Software Sales"},
@@ -111,7 +111,7 @@ def test_registers_load_through_the_cli_and_a_duplicate_invoice_becomes_a_query(
     assert loaded.exit_code == 0, loaded.output
     assert "(registers FY25, profile billing_registers)" in loaded.stdout
     assert "4 sales lines, 3 purchase lines" in loaded.stdout
-    assert "register_duplicate_invoice" in findings.stdout
+    assert "duplicate_invoice_no" in findings.stdout
     assert query.exit_code == 0, query.output
     printed = loaded.output + findings.output + query.output
     logged = " ".join(str(row) for row in audit_query("SELECT message, context FROM events"))

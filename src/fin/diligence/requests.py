@@ -304,7 +304,7 @@ def format_item(row: dict[str, Any]) -> str:
         loaded = ", ".join(f"{few(files)} ({p})" for p, files in row["other_periods"].items())
         line += f"; wants {', '.join(row['periods'])}, loaded for another period: {loaded}"
     if row["files"]:
-        line += f"; files: {few(row['files'])}"
+        line += f"; {len(row['files'])} files" if len(row["files"]) > 1 else f"; {row['files'][0]}"
     if row["tables"]:
         line += f"; plain tables: {few(row['tables'])}"
     if row["held"]:
@@ -314,7 +314,10 @@ def format_item(row: dict[str, Any]) -> str:
 
 def format_list(result: dict[str, Any]) -> str:
     out = [f"information requests from {result['list']}"]
-    return "\n".join(out + [f"  {format_item(row)}" for row in result["items"]])
+    done = [r["item"] for r in result["items"] if r["status"] == "loaded" and not r["held"]]
+    rest = [row for row in result["items"] if row["item"] not in done]
+    out += [f"  {format_item(row)}" for row in rest]
+    return "\n".join([*out, *([f"  loaded: {', '.join(done)}"] if done else [])])
 
 
 HEADERS = (

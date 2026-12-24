@@ -124,7 +124,7 @@ The tables and views: [development.md](development.md#data-model).
   sources list` and `fin statements` name it. The user may take one line from another document (`fin sources use`; the
   statement marks it): it holds among documents of the same standing, or for a line the document used lacks.
 - Two documents that give a period differently: one E404 finding per period and scope lists the lines that differ over the tolerance, the
-  other document's figure and this one's (view `document_differences`). It informs and holds nothing, so a restatement
+  other document's figure and this one's (view `document_differences`: each pair of documents once, over the tolerance). It informs and holds nothing, so a restatement
   needs no acceptance to be used. The year's EBITDA then carries a note of the lines that moved, and a growth or
   CAGR from a year only filed on the first basis says it is not like for like; fin restates no year itself: `fin adjust
   propose` can put the earlier year on the new basis. The comparison is with the document used without this one. When most lines of a
@@ -138,7 +138,7 @@ The tables and views: [development.md](development.md#data-model).
 ## 8. Audit and logging
 
 Every `fin` command gets a `run_id`, writes a `runs` row at start and end and its events to `audit.events` and
-`logs/<date>/<run_id>.jsonl`, and ends with a summary (loaded, skipped, failed, pending review, held, run_id), or the run_id alone when it did none of these. The
+`logs/<date>/<run_id>.jsonl`, and ends with a summary (loaded, skipped, failed, pending review, held) when it did any of these. A run that fails prints its run_id. The
 JSONL file gets each row as it is made; the audit database gets the run's rows in one transaction when it ends.
 
 - A failure prints its code, the run_id and the next step; with `--json` or `FIN_OUTPUT=json` every failure and
@@ -483,7 +483,7 @@ the dictionary: [development.md](development.md#add-an-account-or-a-label-to-the
 ### Reports
 
 `fin report <co> [--scope] [--peers a,b] [--drafts]` writes one findings document per company and scope in
-`reports/<co>/<scope>/`: `report.md` (what Claude reads) and `report.html` (one file that opens in a browser or in Word:
+`reports/<co>/<scope>/`: `report.md` and `report.html` (the same, one file that opens in a browser or in Word:
 no script, nothing loaded from elsewhere). It is made on every run in seconds, with no other program.
 
 - **Order**: what matters first: the summary, findings (final FDD findings by severity, forensic flags, differences in
@@ -494,8 +494,9 @@ no script, nothing loaded from elsewhere). It is made on every run in seconds, w
   engagement and no annual statements the engagement's only.
 - **Length**: a long table shows its largest rows (the latest months or quarters for a series), never more than 40, and
   says how many there are and where all of them are: the databook, or a view.
-- **Narrative**: the first run also writes `narrative.md`, a stub with each section and the figures it may cite. Claude
-  fills it and runs the command again. It never types a number (E602) and has no valuation, rating or buy/don't-buy
+- **Narrative**: the first run also writes `narrative.md`, a stub with each section, and prints the facts
+  to write it from (each section's figures by the name that cites them, the first rows of its lists; `--facts` prints
+  them again). Claude fills it and runs the command again. It never types a number (E602) and has no valuation, rating or buy/don't-buy
   language (E972); it cites `{{metric:ttm_revenue:FY26-Q2}}`, `{{fact:revenue:FY25}}` and
   `{{figure:adjusted_ebitda:FY25}}`, and an unknown one is E601 or E874. A run that refuses writes nothing: the last
   report stays.
@@ -576,7 +577,7 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
   has a view of the current ones (`trial_balance_current`, `ledger_entries_current`, `register_lines_current`, ...).
 - **Flags**: `fin sql` ends with a flag when a query reads a raw table that holds replaced rows, and when a held document or
   an accepted finding covers a period of the result.
-- `fin sql` prints a table: the rows that fit about 2,000 tokens and how many there are (`--limit 0`: every row). A
+- `fin sql` prints a table: the rows that fit 5,000 characters and how many there are (`--limit 0`: every row). A
   value the same in every row is said once, a number has at most 6 decimals, and `source` gives the file by number,
   the cell, and "unconfirmed" or who read it. `--json` gives the exact values.
 - `fin sql` runs with file access closed (no `read_csv`, `read_blob`, `glob` or `COPY` of a file: not the originals,
@@ -687,7 +688,7 @@ in code; every company shares them, since a layout belongs to its source system.
 - **Which profile reads a file**: the one `--profile` names, else, of the user's confirmed profiles and the shipped
   ones (`templates/profiles/`), the one that finds the most of its fields in the file's headers. A profile matches
   when its kind's required headers are there; optional fields are read when their header is.
-- **fin drafts the profile**: `fin profile propose <co> <file>...` reads each file's own headers against the ones it
+- **fin drafts the profile**: `fin profile propose <co> [file]...` (no file: every one waiting for a profile) reads each file's own headers against the ones it
   knows for each field (`templates/header_names.toml`), names the kind its headers fit (or takes `--kind`), and
   stores the mapping as `proposed` with a short preview of the load it rolled back: field = header, the headers left
   over, the period, the unit, the row count and totals, and by count the checks that do not tie. A workbook of GST
@@ -696,9 +697,9 @@ in code; every company shares them, since a layout belongs to its source system.
   ([development.md](development.md#write-a-column-profile-draft)) and propose it with `--from`.
 - **What a file lacks**: a kind needs only the fields its rows mean nothing without (`extract/profile_fields.py`); the
   other fields it has no column for are blank and named in one line of the load. A file that states no date is given
-  one with `--as-on YYYY-MM-DD`; one that states only its last day covers the engagement period that ends on it.
+  one with `--as-on YYYY-MM-DD` (kept with the file, so the folder load does not ask again); one that states only its last day covers the engagement period that ends on it.
   One problem in more than three rows is one finding with its count and first places.
-- **The user decides**: `fin profile confirm|reject <name>`, after `fin profile show` gives the
+- **The user decides**: `fin profile confirm|reject <name or #id>` (`confirm 4-17` for many), after `fin profile show` gives the
   preview. Only confirmed and shipped profiles read files. A name is used once and never a shipped one's: a changed
   profile is a new proposal. Each source file records its profile and the hash of its text, so a later profile never
   changes what an earlier file meant (`fin profile show <sha256>`). The same file loaded with another profile
@@ -707,7 +708,7 @@ in code; every company shares them, since a layout belongs to its source system.
   the first, and is a finding.
 - **Unit**: a unit line above the header, else the user's `--unit` answer, else the unit of the profile; with none
   the amounts load as printed, in rupees, and the file is held by a finding asking the user for the unit. The user
-  gives it with `fin ingest <co> <file> --kind <kind> --unit <unit>`, which loads the same file again (no `--force`)
+  gives it with `fin ingest <co> --unit <unit>`, for every file held for want of one (one file: `<file> --kind <kind>`), which loads the same file again (no `--force`)
   and supersedes the held copy. Shipped
   profiles state a unit only where the format fixes it (bank statements, GST returns, the billing registers and
   orderbook); a Tally export's unit is read or asked, never assumed. fin's draft reads a file with no unit line in
@@ -776,7 +777,7 @@ again. Claude reads `fin playbook list <co>` before a judgement call and names t
   `gratuity_cap` 2000000.00 and `basic_share` 0.5; `inquiry_topics` (the ten of [fdd.md](fdd.md)); the cut-off
   windows `cutoff_days` 15 and `unrecorded_days` 60; and the forensic tests' thresholds and inputs
   ([forensic.md](forensic.md)).
-  `fin playbook list` shows each rule's value and source. These standing choices are not keys of `config.toml`: one
+  `fin playbook list --full` shows each rule's value and source; without it, those at fin's default are a count. These standing choices are not keys of `config.toml`: one
   written there is refused as an unknown key (E002), which says so.
 - **Which value applies**: the confirmed entry for the company's latest engagement, else the confirmed `all` entry,
   else fin's default. Every output that used a rule names it with its source ("playbook P-004, the user's words,

@@ -13,6 +13,7 @@ class counts as provisional in `revenue_by_class` and the recurring basis, a pro
 is `unmapped`, never guessed.
 """
 
+import re
 from fnmatch import fnmatchcase
 from typing import Any
 
@@ -25,12 +26,14 @@ from fin.db.rows import remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 from fin.extract.profiles import norm
+from fin.output.listed import few
 
 CLASSES = ("own_service", "resale", "hardware", "one_time", "incentive", "manufactured")
-MANY = ("pattern", "stock_group")
+MANY = ("group", "pattern", "stock_group")
 SHOWN = "* EXCLUDE (own_goods) REPLACE (revenue_class(class, own_goods) AS class)"
 """A product's row with its class as fin names it: goods the company makes are stored as `one_time`
 with `own_goods`, which a database made before that class can hold."""
+NAMED = 8
 
 
 def sync(con: duckdb.DuckDBPyConnection, run_id: str) -> int:
@@ -110,9 +113,53 @@ SPEC = mapping_table.Spec(
 )
 
 
-def _each_product(con: duckdb.DuckDBPyConnection, proposals: list[Any]) -> list[Any]:
-    """The proposals, one with a `pattern` or a `stock_group` as one per product it covers: the
-    products not confirmed that no proposal names and no earlier one covers. E877 when none."""
+DOCUMENT = re.compile(r"invoice|\bnote\b", re.IGNORECASE)
+CODE = re.compile(r"[-/ ]*(?:\([^)]*\)|\S*\d\S*)\s*$")
+
+
+def family(row: dict[str, Any]) -> str:
+    """What a product is listed and proposed with: the service types of its lines, else its name
+    without the code or size at its end (`Gear Blank C44`: Gear Blank)."""
+    if row.get("service_types"):
+        return " / ".join(row["service_types"])
+    name = row["product"]
+    while (cut := CODE.sub("", name)) not in (name, ""):
+        name = cut
+    return name
+
+
+def by_family(rows: list[dict[str, Any]], full: bool) -> list[str]:
+    """The products with no class proposed yet, a line per `family`, the largest first; then how
+    many proposals wait for the user."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        if row["class"] is None:
+            groups.setdefault(family(row), []).append(row)
+    out = []
+    for name, some in sorted(groups.items(), key=lambda g: -sum(r["revenue"] for r in g[1])):
+        lines, bought = (sum(r[k] for r in some) for k in ("lines", "purchase_ids"))
+        types = sorted({t for r in some for t in r["order_types"] or [] if not DOCUMENT.search(t)})
+        said = [f"{len(some)} products" if len(some) > 1 else "1 product", f"{lines} lines"]
+        said += [f"{bought} with a Purchase Id"] if bought else []
+        said += [f"order type {', '.join(types)}"] if types else []
+        names = [r["product"] for r in some]
+        named = some[0].get("service_types") or full
+        listed = f": {'; '.join(names) if full else few(names, NAMED)}" if named else ""
+        out.append(f"{name} ({', '.join(said)}){listed}")
+    proposed = sum(1 for r in rows if r["class"] is not None)
+    if out:
+        out.append("propose {group or product, class, recurring, confidence, reason}")
+    if proposed:
+        out.append(f"{proposed} proposed, waiting for the user (`fin review list --products`)")
+    return out or ["no products waiting"]
+
+
+def _each_product(
+    con: duckdb.DuckDBPyConnection, proposals: list[Any], families: dict[str, str]
+) -> list[Any]:
+    """The proposals, one with a `group` (`families`), a `pattern` or a `stock_group` as one per
+    product it covers: those not confirmed that no proposal names and no earlier one covers.
+    E877 when none."""
     named = {str(p["product"]) for p in proposals if isinstance(p, dict) and "product" in p}
     left = [
         name
@@ -130,13 +177,16 @@ def _each_product(con: duckdb.DuckDBPyConnection, proposals: list[Any]) -> list[
             continue
         if len(by) > 1 or "product" in proposal or not isinstance(proposal[by[0]], str):
             raise ProductClassInvalid(
-                f"proposal {number}: give one of product, pattern or stock_group, as text"
+                f"proposal {number}: give one of product, group, pattern or stock_group, as text"
             )
-        covered = _covered(con, left, by[0], proposal[by[0]])
+        value = proposal[by[0]]
+        if by[0] == "group":
+            covered = [name for name in left if families.get(name) == value]
+        else:
+            covered = _covered(con, left, by[0], value)
         if not covered:
             raise ProductClassInvalid(
-                f"proposal {number}: no product without a decision has the {by[0]} "
-                f"{proposal[by[0]][:60]!r}"
+                f"proposal {number}: no product without a decision has the {by[0]} {value[:60]!r}"
             )
         left = [name for name in left if name not in covered]
         rest = {k: v for k, v in proposal.items() if k != by[0]}
@@ -159,11 +209,13 @@ def _covered(con: duckdb.DuckDBPyConnection, names: list[str], by: str, value: s
 
 
 def propose(run: Run, company: str, proposals: list[Any]) -> int:
-    """Store Claude's proposals ({product, class, recurring, confidence, reason}, or with `pattern`
-    or `stock_group` in place of product, for every such product not confirmed yet); nothing is
-    confirmed. All or nothing: a bad proposal (E877) stores none. Returns how many were stored."""
+    """Store Claude's proposals ({product, class, recurring, confidence, reason}, or with `group`,
+    `pattern` or `stock_group` in place of product, for every such product not confirmed yet);
+    nothing is confirmed. All or nothing: a bad proposal (E877) stores none.
+    Returns how many were stored."""
+    families = {row["product"]: family(row) for row in list_products(run, company, True)}
     with company_database(run, company) as con:
-        proposals = _each_product(con, proposals)
+        proposals = _each_product(con, proposals, families)
     return mapping_table.propose(run, company, SPEC, proposals, check_class)
 
 

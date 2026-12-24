@@ -154,12 +154,13 @@ def accept_findings(
     *,
     via: str,
     actor: str,
-    of: tuple[str, str] | None = None,
+    of: tuple[str | None, str | None] | None = None,
     rows: bool = False,
 ) -> ActionResult:
     """`fin findings accept`: save as is; a held document with no open findings left is loaded.
-    `of`: every open finding of (file name, kind) instead of `ids`; `rows`: `ids` name rows of the
-    deal page, each with every finding it stands for (`fin.findings_grouped`)."""
+    `of`: every open finding of (file name, kind), either None for any, instead of `ids`; `rows`:
+    `ids` name rows of the deal page, each with every finding it stands for
+    (`fin.findings_grouped`)."""
 
     def body(run: Run) -> list[str]:
         if of:
@@ -202,7 +203,7 @@ def set_query_status(
         picked = chosen(ids, waiting, DiligenceChangeRefused)
         rows = queries.set_status(run, company, picked, target, note=reason)
         return counted(
-            [queries.format_query(row) for row in rows],
+            [queries.said(row) for row in rows],
             f"{len(picked)} queries {target}: {spelled(picked)}",
         )
 
@@ -226,7 +227,7 @@ def withdraw_stale(root: Path, company: str, *, via: str, actor: str, reason: st
         if not ids:
             return ["no stale queries: nothing withdrawn"]
         rows = queries.set_status(run, company, ids, "withdrawn", note=reason)
-        return [queries.format_query(row) for row in rows]
+        return [queries.said(row) for row in rows]
 
     args = {"company": company, "stale": True, "reason": reason, "via": via, "actor": actor}
     return perform(root, QUERY_COMMANDS["withdrawn"], args, body)
@@ -341,20 +342,20 @@ def decide_netdebt_items(
 def confirm_payroll_unit(
     root: Path,
     company: str,
-    file: str,
+    files: list[str],
     *,
     unit: str,
     months: int | None = None,
     via: str,
     actor: str,
 ) -> ActionResult:
-    """`fin payroll confirm-unit`: the unit the user says a loaded payroll file (`file`: its name
-    or file_id) is in; `unit` is annual or monthly, `months` how many months'
+    """`fin payroll confirm-unit`: the unit the user says loaded payroll files (each its name or
+    file_id) are in; `unit` is annual or monthly, `months` how many months'
     pay each amount adds up (a part year's file). E803, E820 as the command."""
 
     def body(run: Run) -> list[str]:
-        return payroll.confirm_unit(run, company, file, unit, months)
+        return payroll.confirm_unit(run, company, files, unit, months)
 
-    args = {"company": company, "file": file, "unit": unit, "months": months}
+    args = {"company": company, "files": files, "unit": unit, "months": months}
     args |= {"via": via, "actor": actor}
     return perform(root, "payroll confirm-unit", args, body)

@@ -12,7 +12,7 @@ Large lists are quicker on the deal page (select all, filter by group). In chat:
    reason are one line with their ids (`3-40, 52`) and first names; `--full` names each. Show those the user asks
    about, first the ones below 0.7 and those with no proposal.
 2. Only the user decides, item by item or by naming a group. Then:
-   - `uv run fin review confirm <company> <id>...` or `fin review reject <company> <id>...`, with the kind's flag; ids or
+   - `uv run fin review confirm <company> 3-40 52 --ledgers`, or `fin review reject` the same way, with the kind's flag; ids or
      ranges (`3-40 52`: the waiting items in it, which the user has seen). `--account`, `--sector`, `--class`,
      `--recurring`, `--tax-class`, `--non-customer` only when the user chose that value.
    - A statement label takes `--scope company|global`: ask which. One proposed below 0.8 is confirmed only when named

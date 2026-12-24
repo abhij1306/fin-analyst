@@ -76,7 +76,7 @@ def root(template: Path, tmp_path: Path) -> Path:  # noqa: F811
     load(data, files["registers"], "registers")
     load(data, files["payroll"], "payroll")
     map_all(data)
-    payroll.confirm_unit(run(data), "acme", "payroll.xlsx", "annual")
+    payroll.confirm_unit(run(data), "acme", ["payroll.xlsx"], "annual")
     return data
 
 
@@ -202,7 +202,7 @@ def test_payroll_vs_gl_is_annual_and_needs_the_unit(root: Path, tmp_path: Path) 
 
     assert odd(result, "payroll") == {"FY25": ("difference", 108000)}
     assert detail(result, "payroll")["FY25"]["needs_query"]
-    payroll.confirm_unit(run(root), "acme", "payroll.xlsx", "monthly")
+    payroll.confirm_unit(run(root), "acme", ["payroll.xlsx"], "monthly")
     with pytest.raises(ReconCannotRun, match="not confirmed annual"):
         recon(root, "payroll_vs_gl")
 

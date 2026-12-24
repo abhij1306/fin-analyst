@@ -14,7 +14,7 @@ audit table `findings`.
   of current figures and metrics until the user decides. A difference with another document
   (cross_document, E404) only informs: which document is used follows from their standing
   (`statement_documents`), and one finding per period and scope lists the lines
-  (`document_differences`).
+  (`document_pairs`).
 - Save as is: `fin findings accept` marks findings accepted. A held document with no open findings
   left is checked again against the documents loaded now (a document loaded while it was held was
   never compared with it), so two loaded documents never disagree without a finding; with no new
@@ -405,7 +405,7 @@ SELECT f.finding_id, v.statement, v.account, v.value, v.other_value,
         WHERE list_contains(v.other_fact_ids, s.fact_id)) AS other_source
 FROM findings f
 JOIN documents o ON o.sha256 = f.other_sha256 AND o.status IN ('loaded', 'held')
-JOIN document_differences v
+JOIN document_pairs v
     ON v.doc_id = f.doc_id AND v.other_doc_id = o.doc_id AND v.period = f.period
     AND v.scope = f.scope
     AND v.account = coalesce(f.label, v.account)
@@ -430,7 +430,7 @@ def open_ids(run: Run, company: str) -> list[int]:
 
 def list_findings(run: Run, company: str) -> list[dict[str, Any]]:
     """Open findings first, then accepted ones, with both values and both sources; a difference
-    with another document has its `lines` over the tolerance (`document_differences`)."""
+    with another document has its `lines` over the tolerance (`document_pairs`)."""
     path = company_db_path(run.root, company)
     if not path.is_file():
         return []
@@ -482,21 +482,23 @@ def _has_figures(row: dict[str, Any]) -> bool:
     return any(row[key] is not None for key in keys)
 
 
+def located(row: dict[str, Any]) -> str:
+    """The file a finding is on, and what it is loaded as."""
+    if row["doc_id"] is not None:
+        return f"{row['file_name']} (doc_id {row['doc_id']}, {row['document_status']})"
+    if row["file_id"] is not None:
+        return f"{row['file_name']} (source file_id {row['file_id']})"
+    figures = row["statement"] == "operating_figures"
+    return f"{row['file_name']} ({'operating figures' if figures else 'stated figure'})"
+
+
 def format_finding(row: dict[str, Any], listed: set[str] | None = None) -> str:
     """What and where, then this document's figure and what it was compared with (each line that
     differs, the other document's figure first, for a difference with another document); then
     the mappings behind it, but for those in `listed`, which takes the ones shown."""
-    if row["doc_id"] is not None:
-        document = f"{row['file_name']} (doc_id {row['doc_id']}, {row['document_status']})"
-    elif row["file_id"] is not None:
-        document = f"{row['file_name']} (source file_id {row['file_id']})"
-    elif row["statement"] == "operating_figures":
-        document = f"{row['file_name']} (operating figures)"
-    else:
-        document = f"{row['file_name']} (stated figure)"
     head = (
         f"#{row['finding_id']} {row['status']} {row['code'] or row['check_name']} "
-        f"{row['company']}/{document}: {row['message']}"
+        f"{row['company']}/{located(row)}: {row['message']}"
     )
     differing = row.get("lines")
     lines = [head, *([] if differing or not _has_figures(row) else [f"    {compared(row)}"])]

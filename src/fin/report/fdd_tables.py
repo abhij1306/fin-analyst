@@ -94,12 +94,14 @@ def key_findings(data: dict[str, Any], unit: Display) -> str:
     return "\n\n".join(out)
 
 
+def finding_amount(r: dict[str, Any], unit: Display) -> str:
+    if r["amount"] is None:
+        return "none"
+    return f"{shown(_m(r['amount'], unit), r['class'])} ({r['amount_source']})"
+
+
 def _finding(r: dict[str, Any], unit: Display, drafts: bool) -> str:
-    amount = (
-        f"{shown(_m(r['amount'], unit), r['class'])} ({r['amount_source']})"
-        if r["amount"] is not None
-        else "none"
-    )
+    amount = finding_amount(r, unit)
     lines = [
         f"#### {_t(r['title'])} (finding #{r['finding_id']})"
         + (f" [{r['status']}]" if drafts else ""),

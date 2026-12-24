@@ -17,6 +17,7 @@ from fin.db.conn import connect
 from fin.diligence.bank import ingest_bank
 from fin.diligence.sources import ingest_source
 from fin.ingest import Outcome, ingest_file
+from fin.ingest_read import GivenUnit
 from fin.intake.kinds import AS_TABLES
 from fin.intake.store import File, Loads, outcome
 from fin.map.dictionary import load_label_map
@@ -97,9 +98,16 @@ def load_tables(run: Run, company: str, files: list[File]) -> dict[str, Load]:
 
 
 def load(
-    run: Run, config: Config, company: str, todo: list[File], *, force: bool = False
+    run: Run,
+    config: Config,
+    company: str,
+    todo: list[File],
+    *,
+    force: bool = False,
+    unit: GivenUnit | None = None,
 ) -> dict[str, Load]:
-    """Load each file; what each came to, by location."""
+    """Load each file (`unit`: the one the user gave for source files that state none); what each
+    came to, by location."""
     out: dict[str, Load] = {}
     if not todo:
         return out
@@ -109,7 +117,7 @@ def load(
             path = Path(file.location)
             done = Load(ingest_file(run, config, company, path, labels, force=force))
         else:
-            done = _source(run, config, company, file)
+            done = _source(run, config, company, file, unit)
         failure = done.outcome.text if done.outcome.state == "failed" else None
         with connect(company_db_path(run.root, company), write=True) as con:
             outcome(con, file.sha256, failure)
@@ -122,7 +130,9 @@ def load(
     return out
 
 
-def _source(run: Run, config: Config, company: str, file: File) -> Load:
+def _source(
+    run: Run, config: Config, company: str, file: File, unit: GivenUnit | None = None
+) -> Load:
     """Load one source export or third party's databook."""
     path = Path(file.location)
     try:
@@ -134,7 +144,7 @@ def _source(run: Run, config: Config, company: str, file: File) -> Load:
             loaded = ingest_bank(run, config, company, path, file.profile)
         else:
             named = None if file.kind == "gst" else file.profile
-            loaded = ingest_source(run, config, company, path, file.kind, named)
+            loaded = ingest_source(run, config, company, path, file.kind, named, given=unit)
     except DuplicateFile as exc:
         run.skipped += 1
         run.event("ingest", exc.message, level="warning", code=exc.code, file=file.name)

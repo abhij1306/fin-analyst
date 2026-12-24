@@ -286,7 +286,7 @@ def _confirm_choice(kind: str, flags: dict[str, bool], options: dict[str, Any]) 
     if others:
         raise typer.BadParameter(f"--{kind} does not combine with {', '.join(others)}")
     allowed = CHOICE_OPTION.get(kind)
-    named = ("account", "sector", "class", "tax_class", "name", "parent", "each")
+    named = ("account", "sector", "class", "tax_class", "name", "parent")
     unused = [k for k in named if options[k] and k != allowed]
     if options["scope"] != "company":
         unused.append("scope")
@@ -316,7 +316,8 @@ def review_confirm(  # NOSONAR  # noqa: PLR0913
         bool,
         typer.Option(
             "--each",
-            help="Confirm every id on its own, low-confidence ones too (each one was looked at).",
+            help="Confirm every id on its own, low-confidence ones too (each one was looked at). "
+            "The other kinds of item always are.",
         ),
     ] = False,
     ledger_items: LedgersOption = False,

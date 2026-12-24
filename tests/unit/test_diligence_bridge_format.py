@@ -3,7 +3,8 @@
 from datetime import datetime
 from decimal import Decimal
 
-from fin.diligence.bridge import format_bridge
+from fin.config import Display
+from fin.diligence.bridge import _bridge_block, format_bridge
 
 D = Decimal
 
@@ -38,7 +39,8 @@ def test_lines_without_a_value_name_their_missing_inputs() -> None:
         },
         "adjusted_ebitda": [
             {"period": "FY26", "scope": "consolidated", "proposed_count": 0,
-             "accepted_revenue_effect": D("0.00")},
+             "accepted_revenue_effect": D("0.00"),
+             "reported_ebitda": D("1500000.00")},
         ],
         "bridge": [
             {"period": "FY26", "scope": "consolidated", "kind": "reported", "adj_id": None,
@@ -111,8 +113,8 @@ def test_a_bridge_without_reported_ebitda_names_the_missing_input() -> None:
 
     lines = format_bridge(result).splitlines()
 
-    assert lines[3:5] == [
-        "  Reported EBITDA" + " " * 41 + "n/a".rjust(17) + "  (missing: ebitda)",
+    assert lines[2:] == [
+        "no EBITDA, cash flow or adjustment for: standalone FY24",
         f"  {message}",
     ]
 
@@ -159,3 +161,15 @@ def test_a_reclassification_names_the_amount_it_moves_in_the_display_unit() -> N
     [line] = [t for t in format_bridge(result).splitlines() if "#4 reclassification" in t]
 
     assert "(other_expenses to cost_of_materials, moves 2.5 INR Mn)" in line
+
+
+def test_a_bridge_with_no_adjustment_keeps_the_note_of_reported_ebitda() -> None:
+    summary = {"period": "FY24", "scope": "standalone", "proposed_count": 0,
+               "accepted_revenue_effect": D(0), "reported_ebitda": D(5),
+               "ebitda_note": "FY24 is restated"}  # fmt: skip
+    steps = [{"kind": "reported"}, {"kind": "investor"}, {"kind": "seller"}]
+
+    lines = _bridge_block("acme", Display("rupees", 2, "minus", "₹"), summary, steps, {})
+
+    assert "no adjustment accepted" in lines[2]
+    assert lines[3:] == ["    FY24 is restated"]

@@ -20,7 +20,7 @@ from fin.metrics.saved import decide, propose
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.playbook.rules import parse_value
-from fin.report.document import build, stub
+from fin.report.document import build, narrative_facts, stub
 from fin.report.lint import lint
 from fin.report.make import collect
 from fin.report.sections import (
@@ -71,9 +71,10 @@ def test_a_new_category_is_a_section_with_the_title_proposed_with_it(root: Path)
     assert titles["line_output"] == "Line output"
     assert category_rows(data, "plant_measures") == [("metric", "plant_cash")]
     assert category_rows(data, "company_measures") == [("metric", "own_ttm")]
-    text = stub("acme", "standalone", load_config(root).display, collected)
-    assert "## Plant measures\n<!-- What this section's table shows:" in text
-    assert "- Plant_Cash (plant_cash): Cash from operations over revenue." in text
+    display = load_config(root).display
+    assert "## Plant measures\n" in stub("acme", "standalone", display, collected)
+    facts = narrative_facts(collected, display)
+    assert facts[facts.index("Plant measures") + 1].startswith("  metric:plant_cash ")
 
 
 @pytest.mark.parametrize(

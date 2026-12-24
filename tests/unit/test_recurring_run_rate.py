@@ -406,7 +406,7 @@ def test_the_share_moved_without_a_purchase_and_the_first_year_are_said(resold: 
     assert "not comparable: no sales register before 2023-04-01" in first["description"]
     assert "the reduction overstated" in first["description"]
     assert "not comparable" not in second["description"]
-    assert "not comparable" in format_result(results[0], str)
+    assert "not comparable" in format_result(results[0], str, full=True)
 
 
 def test_a_register_that_is_not_the_reported_revenue_is_said_on_the_adjustment(

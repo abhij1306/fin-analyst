@@ -116,7 +116,8 @@ def _section(title: str, rows: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def format_show(data: dict[str, Any]) -> list[str]:
+def format_show(data: dict[str, Any], *, full: bool = False) -> list[str]:
+    """The playbook as text; rules at fin's default are only counted unless `full`."""
     who = data["company"] or "every company"
     head = f"playbook ({data['file']}) for {who}"
     if data["engagement_id"] is not None:
@@ -137,8 +138,12 @@ def format_show(data: dict[str, Any]) -> list[str]:
         "proposed, waiting for the user (fin playbook confirm|reject)", data["proposed"]
     )
     lines += _section("withdrawn, rejected or for another engagement", data["other"])
-    lines.append("rules:")
-    lines += [f"  {r['rule']} = {r['value']} ({r['source']})" for r in data["rules"]]
+    decided = [r for r in data["rules"] if full or r["entry"]]
+    if decided:
+        lines.append("rules:")
+        lines += [f"  {r['rule']} = {r['value']} ({r['source']})" for r in decided]
+    if left := len(data["rules"]) - len(decided):
+        lines.append(f"{left} rules at fin's default (`--full` lists them)")
     lines.append("fin's settings (changed where named):")
     if data["settings_problem"]:
         lines.append(f"  {data['settings_problem']}")

@@ -331,7 +331,7 @@ def test_show_names_the_rule_sources_and_the_settings_an_entry_names(root: Path)
         topic="queries")  # fmt: skip
 
     data = services.show(root, "acme", topic="queries")
-    text = "\n".join(services.format_show(data))
+    text = "\n".join(services.format_show(data, full=True))
 
     [entry] = data["in_force"]
     where = "config.toml [display] unit"

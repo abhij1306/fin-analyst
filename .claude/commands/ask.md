@@ -14,7 +14,7 @@ Answer with `fin`: $ARGUMENTS
    | Statement lines (revenue, employee cost, borrowings) | `current_facts` (account, period, scope, value); accounts: `fin map accounts --statement <s>` |
    | Margins, growth, returns, days, cover, net debt/EBITDA | `metrics` (metric, period, scope, value, note); names: `metric_definitions` |
    | One ledger or a group (rent, freight, legal) | `trial_balance_current`; postings: `ledger_entries_current` |
-   | Top customers, concentration, retention | `customer_revenue` (`share` of all revenue), `customer_concentration` (segment `total`: all sales; `group_top1_share` counts a confirmed group as one: name both), `retention_by_basis` (slice `''`: the whole) |
+   | Top customers, concentration, retention | `customer_revenue` (`share` of all revenue), `customer_concentration` (segment `total`: all sales; there is only `core` when every sale is core; `group_top1_share` counts a confirmed group as one: name both), `retention_by_basis` (slice `''`: the whole) |
    | Products; recurring share | `product_revenue`, `revenue_by_class` |
    | Monthly sales, a spike | `sales_lines`, by month of `invoice_date` |
    | Vendors, purchases | `register_lines_current` where kind = 'purchase' |
@@ -31,8 +31,8 @@ Answer with `fin`: $ARGUMENTS
    | Related parties | `related_party_transactions`; empty may mean no disclosures loaded: say so |
    | Bank lines | `bank_lines_current` |
    | Did EBITDA turn into cash | `ebitda_to_cash` |
-   | A year another document changed (restated, provisional against audited) | `document_differences` |
-   | Do two sources agree (register, GST, 26AS, bank, stock, payables) | `discrepancies` where level = 'headline', one row per comparison; also `fin findings list <company>` |
+   | A year another document changed (restated, provisional against audited) | `document_differences` (`value`: the later document's) |
+   | Do two sources agree (register, GST, 26AS, bank, stock, payables) | `fin discrepancies <company>` (counts and amounts per comparison; `--name <comparison>`: its rows); also `fin findings list <company>` |
    | Price and volume, halves, assets bought, retention bridge | `fin analytics <company> <table>`; the tables: without a name |
    | What management says; what was asked for and is missing | `fin claims list <company>`, `fin requests list <company>` |
    | Any other file (ageing, stock, assets, GST, payroll, production, MSME) | `fin schema <company> --table plain`: tables and columns, then `plain.<table>` |

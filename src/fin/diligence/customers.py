@@ -11,6 +11,8 @@ customers are 'unmapped', never guessed. Claude sees tokens only: it proposes fr
 customer bought (products, order types), never a name.
 """
 
+from collections import Counter
+from dataclasses import dataclass
 from typing import Any
 
 import duckdb
@@ -101,6 +103,93 @@ def propose(run: Run, company: str, proposals: list[Any]) -> int:
     """Store Claude's proposals ({customer, sector, confidence, reason}); nothing is confirmed. All
     or nothing: a bad proposal (E868) stores none. Returns how many were stored."""
     return mapping_table.propose(run, company, SPEC, proposals, check_sector)
+
+
+ID = r"(customer|cust|client|party|debtor)s?_?(id|code|no|number)"
+INDUSTRY = r"(industry|sector|vertical)(_name|_type)?|customer_(industry|sector)"
+_MASTERS = """
+SELECT t.table_name, f.file_name, max(c.column_name) FILTER (WHERE regexp_full_match(
+    c.column_name, $id)) AS id, max(c.column_name) FILTER (WHERE regexp_full_match(
+    c.column_name, $industry)) AS industry
+FROM table_sheets t JOIN table_files f USING (file_id)
+JOIN information_schema.columns c ON c.table_schema = 'plain' AND c.table_name = t.table_name
+GROUP BY ALL HAVING id IS NOT NULL AND industry IS NOT NULL ORDER BY 1
+"""
+
+
+@dataclass(frozen=True)
+class Master:
+    """What the company's own customer master says: each waiting customer's industry as filed."""
+
+    file: str
+    column: str
+    sectors: dict[str, str]
+
+
+def from_master(con: duckdb.DuckDBPyConnection) -> Master | None:
+    """The plain table that names an industry for most customers with no sector yet, matched on the
+    customer id the sales registers print; None when no table has both columns. A customer it gives
+    two industries is left out."""
+    best: Master | None = None
+    for table, file, id_col, industry in con.execute(
+        _MASTERS, {"id": ID, "industry": INDUSTRY}
+    ).fetchall():
+        rows = con.execute(
+            f'SELECT c.customer, min(trim(m."{industry}"::VARCHAR)) FROM customers c '
+            "JOIN register_lines r ON r.customer = c.customer AND r.kind = 'sales' "
+            "JOIN source_files s ON s.file_id = r.file_id AND s.status = 'loaded' "
+            f'JOIN plain."{table}" m ON m."{id_col}"::VARCHAR = r.customer_id '
+            "WHERE c.status = 'pending' AND regexp_matches(m."
+            f"\"{industry}\"::VARCHAR, '[A-Za-z]{{3}}') "
+            f'AND lower(trim(m."{industry}"::VARCHAR)) NOT IN (?, ?) GROUP BY 1 '
+            f'HAVING count(DISTINCT trim(m."{industry}"::VARCHAR)) = 1 ORDER BY 1',
+            [UNMAPPED, NON_CUSTOMER],
+        ).fetchall()
+        if rows and (best is None or len(rows) > len(best.sectors)):
+            best = Master(file, industry, dict(rows))
+    return best
+
+
+def propose_from_master(run: Run, company: str) -> tuple[int, Master | None]:
+    """Propose for each waiting customer the industry the company's customer master prints."""
+    with company_database(run, company) as con:
+        master = from_master(con)
+    if master is None:
+        return 0, None
+    said = f"{master.column} in {master.file}"
+    return propose(run, company, [
+        {"customer": customer, "sector": sector, "confidence": 0.95, "reason": said}
+        for customer, sector in master.sectors.items()
+    ]), master  # fmt: skip
+
+
+LARGEST = 15
+
+
+def waiting_text(company: str, rows: list[dict[str, Any]], master: Master | None) -> list[str]:
+    """The customers with no sector yet: what the customer master names, else the largest by
+    revenue with what they bought; then how many proposals wait for the user."""
+    left = [r for r in rows if r["sector"] is None]
+    out = [f"{len(left)} customers wait for a sector"] if left else []
+    if master is not None:
+        kinds = Counter(master.sectors.values())
+        out.append(
+            f"{master.file} names an industry (column {master.column}) for "
+            f"{len(master.sectors)}: {', '.join(f'{k} {n}' for k, n in kinds.most_common())}"
+        )
+        out.append(f"  propose them all: `fin map customers {company} --from-master`")
+    elif left:
+        top = sorted(left, key=lambda r: -r["revenue"])[:LARGEST]
+        out.append("no loaded table names their industry; the largest by revenue:")
+        out += [
+            f"  {r['customer']} Rs {r['revenue']:,.0f}: {products(r) or 'no product'}" for r in top
+        ]
+        if len(left) > len(top):
+            out.append(f"  and {len(left) - len(top)} more (`--full` lists every one)")
+    proposed = len(rows) - len(left)
+    if proposed:
+        out.append(f"{proposed} proposed, waiting for the user (`fin review list --customers`)")
+    return out or ["no customers waiting"]
 
 
 def confirm(

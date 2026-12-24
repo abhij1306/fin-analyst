@@ -31,10 +31,7 @@ VIEW_NOTES = {
         ),
     },
     "metrics": {
-        "about": (
-            "Margins, growth, returns, days, cover, net debt/EBITDA; a ratio is a "
-            "fraction; note says what to know."
-        ),
+        "about": ("Margins, growth, returns, days, cover, net debt/EBITDA; a ratio is a fraction."),
         "example": (
             "SELECT period, scope, metric, value, unit FROM metrics WHERE metric = "
             "'ebitda_margin' ORDER BY period"
@@ -56,18 +53,16 @@ VIEW_NOTES = {
     "document_differences": {
         "about": (
             "Did a later document change a year (restated, regrouped): each line two "
-            "documents give differently."
+            "documents give differently, once: value is the later document's, other_value the "
+            "earlier one's."
         ),
         "example": (
             "SELECT period, account, other_value, value, difference FROM "
-            "document_differences WHERE period = 'FY24' ORDER BY abs(difference) DESC"
+            "document_differences ORDER BY abs(difference) DESC"
         ),
     },
     "fact_sources": {
-        "about": (
-            "Where a statement line comes from: file, sheet!cell or page, printed label, "
-            "confirmed, reader."
-        ),
+        "about": ("Where a statement line comes from: file, sheet!cell or page, printed label."),
         "example": (
             "SELECT c.account, c.period, c.value, s.source_file, s.source_ref, "
             "s.source_confirmed FROM current_facts c JOIN fact_sources s USING (fact_id)"
@@ -109,7 +104,7 @@ VIEW_NOTES = {
         "example": "SELECT period, step, description, amount FROM ebitda_bridge ORDER BY step",
     },
     "ebitda_to_cash": {
-        "about": "Did EBITDA turn into cash: from EBITDA to operating and free cash flow.",
+        "about": "Did EBITDA turn into cash: to operating and free cash flow.",
         "example": (
             "SELECT period, ebitda, working_capital_change, taxes_paid, cfo, capex, "
             "free_cash_flow, cash_conversion FROM ebitda_to_cash"
@@ -138,20 +133,22 @@ VIEW_NOTES = {
     },
     "customer_concentration": {
         "about": (
-            "Concentration: the share of the top 1, 5, 10 and 20 (segment total is all sales); "
-            "group_top1_share and so on with each confirmed customer group as one customer "
-            "(empty without one)."
+            "Concentration: the share of the top 1, 5, 10 and 20 (segment total is all sales; no "
+            "total row when every sale is core); group_top1_share and so on: each confirmed "
+            "customer group as one customer."
         ),
         "example": (
-            "SELECT period, customers, top1_share, top5_share, top10_share FROM "
-            "customer_concentration WHERE segment = 'total'"
+            "SELECT period, segment, customers, top1_share, top5_share, top10_share FROM "
+            "customer_concentration QUALIFY row_number() OVER (PARTITION BY period ORDER BY "
+            "segment = 'total' DESC, segment) = 1"
         ),
     },
     "group_concentration": {
         "about": "The same with confirmed customer groups as one customer.",
         "example": (
-            "SELECT period, customers, top1_share, top5_share, top10_share FROM "
-            "group_concentration WHERE segment = 'total'"
+            "SELECT period, segment, customers, top1_share, top5_share, top10_share FROM "
+            "group_concentration QUALIFY row_number() OVER (PARTITION BY period ORDER BY "
+            "segment = 'total' DESC, segment) = 1"
         ),
     },
     "retention_by_basis": {
@@ -166,9 +163,8 @@ VIEW_NOTES = {
     },
     "customer_collections": {
         "about": (
-            "What each customer was invoiced, paid (against invoices, and on_account_inr) and owes "
-            "at each year end, with overdue ageing; total beside the balance sheet: "
-            "receivable_provision."
+            "What each customer was invoiced, paid and owes at each year end, with overdue "
+            "ageing; total beside the balance sheet: receivable_provision."
         ),
         "example": (
             "SELECT customer, open_inr, overdue_over_90_inr FROM customer_collections "
@@ -190,10 +186,7 @@ VIEW_NOTES = {
         ),
     },
     "sales_lines": {
-        "about": (
-            "Monthly sales, a spike, one customer: the sales register line by line with "
-            "its period, class and segment."
-        ),
+        "about": ("Monthly sales, a spike, one customer: the sales register line by line."),
         "example": (
             "SELECT strftime(invoice_date, '%Y-%m') AS month, sum(amount_inr) AS sales "
             "FROM sales_lines WHERE period = 'FY25' GROUP BY 1 ORDER BY 1"
@@ -248,12 +241,12 @@ VIEW_NOTES = {
     "discrepancies": {
         "about": (
             "Do two sources agree (register, returns, bank or trial balance against the "
-            "accounts): every difference fin reconcile found."
+            "accounts): every difference fin reconcile found, by level (don't add levels); the "
+            "summary: `fin discrepancies <co>`."
         ),
         "example": (
-            "SELECT reconciliation, period, key, left_amount, right_amount, unexplained "
-            "FROM discrepancies WHERE level = 'headline' ORDER BY period, abs(unexplained) "
-            "DESC"
+            "SELECT reconciliation, period, level, count(*) AS lines, sum(abs(unexplained)) AS "
+            "unexplained FROM discrepancies GROUP BY ALL ORDER BY unexplained DESC"
         ),
     },
 }

@@ -44,10 +44,9 @@ def accepted(root: Path) -> list[tuple[str, int]]:
 def test_many_of_one_kind_are_one_line_with_a_count_and_an_example(root: Path) -> None:
     shown = fin_output("findings", "list", "acme")
 
-    assert "#1 to #5, 5 of row_left_out, e.g. " in shown
+    assert "  #1-5: 5 row_left_out, e.g. " in shown
     assert "line 1 of row_left_out" in shown and "line 2 of row_left_out" not in shown
-    assert "accept acme --file 'day book.xlsx' --kind row_left_out" in shown
-    assert "line 2 of party_not_stated" in shown
+    assert "line 2 of row_left_out" in fin_output("findings", "list", "acme", "--full")
     short = json.loads(fin_output("findings", "list", "acme", "--json"))
     assert [(r["count"], r["ids"]) for r in short if "ids" in r] == [(5, "1-5")]
     each = fin_output("findings", "list", "acme", "--file", "day book.xlsx", "--kind",
@@ -61,9 +60,10 @@ def test_a_kind_on_a_file_is_accepted_in_one_go(root: Path) -> None:
 
     again = fin("findings", "accept", "acme", "--file", "day book.xlsx", "--kind", "row_left_out")
     assert "E406" in again.output
-    assert fin("findings", "accept", "acme", "--file", "day book.xlsx").exit_code == 2
     assert fin("findings", "accept", "acme").exit_code == 2
     assert accepted(root) == [("row_left_out", 5)]
+    fin_output("findings", "accept", "acme", "--file", "day book.xlsx")
+    assert accepted(root) == [("party_not_stated", 2), ("row_left_out", 5)]
 
 
 def test_a_press_on_the_pages_row_accepts_every_finding_it_stands_for(root: Path) -> None:
@@ -111,9 +111,10 @@ def test_a_difference_is_accepted_by_its_check_not_with_every_other_one(root: Pa
                 "VALUES (1, 'fs.xlsx', ?, 'E401', 'differ', 'm', 'open', 'r', now(), 'r', now())",
                 [check],
             )
-    assert "accept acme --file fs.xlsx --kind balance_sheet_tie" in fin_output(
-        "findings", "list", "acme"
-    )
+    shown = fin_output("findings", "list", "acme")
+    assert "  #9-12: 4 balance_sheet_tie, e.g. m\n" in shown
+    assert "  #13 E401: m\n" in shown
+    assert "to save as is: `fin findings accept <company> <ids>` (3 7 10-40)\n" in shown
 
     fin_output("findings", "accept", "acme", "--file", "fs.xlsx", "--kind", "balance_sheet_tie")
 

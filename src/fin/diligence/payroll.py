@@ -22,6 +22,8 @@ what the rows mean and holds the rest of the payroll contract:
   file has no such line.
 """
 
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -149,6 +151,21 @@ def looks_monthly(con: duckdb.DuckDBPyConnection, file_id: int) -> Monthly:
     return Monthly(any(v is not None and v < limit for v in (gross, ctc)), gross, ctc, below)
 
 
+STATED = {
+    "annual": re.compile(r"\b(annual|yearly|p\.? ?a\b)", re.IGNORECASE),
+    "monthly": re.compile(r"\b(monthly|p\.? ?m\b)", re.IGNORECASE),
+}
+
+
+def stated(columns: Mapping[str, str]) -> tuple[str, str] | None:
+    """(header, annual or monthly) when a salary column's own header says its unit."""
+    for header, field in columns.items():
+        for unit, words in STATED.items():
+            if field in ("gross_salary", "ctc") and words.search(header):
+                return header, unit
+    return None
+
+
 def _medians(m: Monthly) -> str:
     shown = [f"{label} Rs {v:,.0f}" for label, v in (("gross", m.gross), ("CTC", m.ctc)) if v]
     medians = "median " + " and ".join(shown) if shown else "no positive amounts"
@@ -156,9 +173,14 @@ def _medians(m: Monthly) -> str:
 
 
 def summary(
-    con: duckdb.DuckDBPyConnection, company: str, file: dict[str, Any], masker: Masker
+    con: duckdb.DuckDBPyConnection,
+    company: str,
+    file: dict[str, Any],
+    masker: Masker,
+    columns: Mapping[str, str],
 ) -> list[str]:
-    """What to show after a payroll load: employees, masking, the unit warning and the question."""
+    """What to show after a payroll load: employees, masking, the unit warning and the question
+    (`columns`: each header read and its field)."""
     (count,) = con.execute(
         "SELECT count(*) FROM payroll_lines WHERE file_id = ?", [file["file_id"]]
     ).fetchone() or (0,)
@@ -169,7 +191,7 @@ def summary(
     m = looks_monthly(con, file["file_id"])
     if m.looks:
         lines.append(f"WARNING: the amounts look monthly ({_medians(m)})")
-    lines.append(wording.payroll_unit_question(company, file["file_name"]))
+    lines.append(wording.payroll_unit_question(company, file["file_id"], stated(columns)))
     return lines
 
 
@@ -181,62 +203,77 @@ def covers_stub(engagement: dict[str, Any], period: str, months: int | None) -> 
 
 
 def confirm_unit(
-    run: Run, company: str, ref: str, unit: str, months: int | None = None
+    run: Run, company: str, refs: list[str], unit: str, months: int | None = None
 ) -> list[str]:
-    """Record the user's statement of a payroll file's unit (`ref`: its file name or file_id) in
-    one transaction. E803 without an open engagement; E820 for no loaded payroll file named."""
+    """Record the user's statement of payroll files' unit (each ref: a file name or file_id) in one
+    transaction. E803 without an open engagement; E820 for no loaded payroll file named: nothing is
+    recorded for any."""
     with company_database(run, company, write=True) as con, transaction(con):
         engagement = require_open(con, company)
-        found = con.execute(
-            "SELECT file_id, file_name, period, status FROM source_files WHERE kind = 'payroll' "
-            "AND engagement_id = ? AND (file_name = ? OR CAST(file_id AS VARCHAR) = ?) "
-            "ORDER BY file_id",
-            [engagement["engagement_id"], ref, ref],
-        ).fetchall()
-        loaded = [f for f in found if f[3] == "loaded"]
-        if len(loaded) != 1:
-            if loaded:
-                why = f"{len(loaded)} loaded payroll files match, use the file_id"
-            elif found:
-                why = "a later snapshot superseded it"
-            else:
-                why = "no payroll file of that name or id"
-            known = ", ".join(
-                f"file_id {i} {n}"
-                for i, n in con.execute(
-                    "SELECT file_id, file_name FROM source_files WHERE kind = 'payroll' AND "
-                    "status = 'loaded' AND engagement_id = ? ORDER BY file_id",
-                    [engagement["engagement_id"]],
-                ).fetchall()
+        files = dict.fromkeys(_named(con, engagement["engagement_id"], ref) for ref in refs)
+        looks = {}
+        for file_id, _, _ in files:
+            con.execute("DELETE FROM payroll_units WHERE file_id = ?", [file_id])
+            con.execute(
+                "INSERT INTO payroll_units (file_id, unit, run_id, confirmed_at, months) "
+                "VALUES (?, ?, ?, ?, ?)",
+                [file_id, unit, run.run_id, utcnow(), months],
             )
-            raise PayrollFileNotFound(
-                f"{ref!r}: {why}. Loaded payroll files: {known or 'none'}. Nothing recorded"
-            )
-        file_id, name, period, _ = loaded[0]
-        con.execute("DELETE FROM payroll_units WHERE file_id = ?", [file_id])
-        con.execute(
-            "INSERT INTO payroll_units (file_id, unit, run_id, confirmed_at, months) "
-            "VALUES (?, ?, ?, ?, ?)",
-            [file_id, unit, run.run_id, utcnow(), months],
-        )
-        m = looks_monthly(con, file_id)
+            looks[file_id] = looks_monthly(con, file_id)
     said = f"the unit is {unit}"
     if months is not None:
         said = f"each amount is the total of {months} months"
-    lines = [f"payroll file_id {file_id} ({name}, {period}): the user confirmed {said}"]
-    if unit == "annual" and m.looks:
-        lines.append(f"note: the amounts look monthly ({_medians(m)}); recorded as the user said")
-    if unit == "monthly" and not covers_stub(engagement, period, months):
-        lines.append(
-            "gate G1 fails until an annual snapshot is loaded: fin does not convert the amounts"
+    out: list[str] = []
+    for file_id, name, period in files:
+        m = looks[file_id]
+        lines = [f"payroll file_id {file_id} ({name}, {period}): the user confirmed {said}"]
+        if unit == "annual" and m.looks:
+            lines.append(
+                f"note: the amounts look monthly ({_medians(m)}); recorded as the user said"
+            )
+        if unit == "monthly" and not covers_stub(engagement, period, months):
+            lines.append(
+                "gate G1 fails until an annual snapshot is loaded: fin does not convert the amounts"
+            )
+        run.event(
+            "payroll",
+            "; ".join(lines),
+            file=f"{company}/{name}",
+            context={"file_id": file_id, "unit": unit, "months": months, "looks_monthly": m.looks},
         )
-    run.event(
-        "payroll",
-        "; ".join(lines),
-        file=f"{company}/{name}",
-        context={"file_id": file_id, "unit": unit, "months": months, "looks_monthly": m.looks},
+        out += lines
+    return out
+
+
+def _named(con: duckdb.DuckDBPyConnection, engagement_id: int, ref: str) -> tuple[int, str, str]:
+    """(file_id, name, period) of the one loaded payroll file `ref` names. E820."""
+    found = con.execute(
+        "SELECT file_id, file_name, period, status FROM source_files WHERE kind = 'payroll' "
+        "AND engagement_id = ? AND (file_name = ? OR CAST(file_id AS VARCHAR) = ?) "
+        "ORDER BY file_id",
+        [engagement_id, ref, ref],
+    ).fetchall()
+    loaded = [f for f in found if f[3] == "loaded"]
+    if len(loaded) == 1:
+        file_id, name, period, _ = loaded[0]
+        return file_id, name, period
+    if loaded:
+        why = f"{len(loaded)} loaded payroll files match, use the file_id"
+    elif found:
+        why = "a later snapshot superseded it"
+    else:
+        why = "no payroll file of that name or id"
+    known = ", ".join(
+        f"file_id {i} {n}"
+        for i, n in con.execute(
+            "SELECT file_id, file_name FROM source_files WHERE kind = 'payroll' AND "
+            "status = 'loaded' AND engagement_id = ? ORDER BY file_id",
+            [engagement_id],
+        ).fetchall()
     )
-    return lines
+    raise PayrollFileNotFound(
+        f"{ref!r}: {why}. Loaded payroll files: {known or 'none'}. Nothing recorded"
+    )
 
 
 def _files(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[Any]:
@@ -267,7 +304,7 @@ def checklist(ctx: Any) -> list[Line]:
             )
         else:
             said = f"{label}: unit not confirmed{look}"
-            lines.append((False, wording.payroll_unit_line(said, ctx.company, name)))
+            lines.append((False, wording.payroll_unit_line(said, ctx.company, file_id)))
     return lines
 
 
