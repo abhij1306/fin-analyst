@@ -127,7 +127,9 @@ _read_temps: dict[int, set[str]] = {}
 _results: dict[str, tuple[tuple[object, ...], dict[object, object]]] = {}
 
 
-def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable[[], T]) -> T:
+def remembered[T](
+    con: duckdb.DuckDBPyConnection, key: object, compute: Callable[[], T], *, shared: bool = False
+) -> T:
     """`compute()` once per state of the database file that `con` reads: a later call with the
     same `key` while `data_version` of the file is unchanged returns the same result, and the
     first call after any write recomputes it. Only for a read-only connection of `connect` (no other
@@ -135,17 +137,19 @@ def remembered[T](con: duckdb.DuckDBPyConnection, key: object, compute: Callable
     (it may hold changes not committed yet), it computes every time, except inside `unchanged`.
     `key` must name everything
     the result depends on outside the database file. Each caller gets its own copy, so one that
-    changes the result changes nothing another caller sees. The marker is read once per
-    connection: it cannot change while the connection is open."""
+    changes the result changes nothing another caller sees; `shared`: every caller gets the same
+    object and only reads it (copying the rows of a register takes longer than reading them). The
+    marker is read once per connection: it cannot change while the connection is open."""
     held = _held(con)
     if held is None:
         return compute()
     with _writes_lock:
         if key in held:
-            return copy.deepcopy(held[key])  # type: ignore[return-value]
+            found = held[key]
+            return found if shared else copy.deepcopy(found)  # type: ignore[return-value]
     value = compute()
     with _writes_lock:
-        held[key] = copy.deepcopy(value)
+        held[key] = value if shared else copy.deepcopy(value)
     return value
 
 

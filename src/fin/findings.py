@@ -337,23 +337,27 @@ def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
         raise FindingNotOpen(f"no database for company {company!r}; nothing accepted")
     ensure_database(path, "company")
     with connect(path, write=True) as con, transaction(con):
+        states = dict(
+            con.execute(
+                "SELECT finding_id, status FROM findings "
+                "WHERE list_contains(?::BIGINT[], finding_id)",
+                [ids],
+            ).fetchall()
+        )
         for finding_id in ids:
-            row = con.execute(
-                "SELECT status FROM findings WHERE finding_id = ?", [finding_id]
-            ).fetchone()
-            if row is None or row[0] != "open":
-                state = "no such finding" if row is None else f"it is {row[0]}"
+            if (now := states.get(finding_id)) != "open":
+                state = "no such finding" if now is None else f"it is {now}"
                 raise FindingNotOpen(
                     finding_not_open(
                         f"finding {finding_id} of {company} is not open ({state}); nothing accepted"
                     )
                 )
         set_status(run, company, con, ids, "accepted")
-        marks = ", ".join("?" for _ in ids)
         docs = con.execute(
             "SELECT d.doc_id, d.file_name, d.status FROM documents d WHERE d.doc_id IN "
-            f"(SELECT doc_id FROM findings WHERE finding_id IN ({marks})) ORDER BY d.doc_id",
-            ids,
+            "(SELECT doc_id FROM findings WHERE list_contains(?::BIGINT[], finding_id)) "
+            "ORDER BY d.doc_id",
+            [ids],
         ).fetchall()
         out = [
             _after_accept(run, company, con, doc_id, name, status, holding(con, doc_id))
@@ -363,9 +367,9 @@ def accept(run: Run, company: str, ids: list[int]) -> list[dict[str, Any]]:
         files = con.execute(
             "SELECT s.file_id, s.file_name, s.status, (SELECT count(*) FROM findings o "
             "WHERE o.file_id = s.file_id AND o.status = 'open') FROM source_files s "
-            f"WHERE s.file_id IN (SELECT file_id FROM findings WHERE finding_id IN ({marks})) "
-            "ORDER BY s.file_id",
-            ids,
+            "WHERE s.file_id IN (SELECT file_id FROM findings "
+            "WHERE list_contains(?::BIGINT[], finding_id)) ORDER BY s.file_id",
+            [ids],
         ).fetchall()
         from fin.diligence.loading import release
 

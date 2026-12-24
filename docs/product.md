@@ -106,7 +106,7 @@ The tables and views: [development.md](development.md#data-model).
   named (one company or version of a file that holds several). A column with figures whose header is blank, merged with
   its neighbour's or a date that is not a period end is named as not read. All are listed with the sheets not read; the
   rest loads. The outcome also names the sheets that are not statements (notes, an index, no statement in the title);
-  `--kind table` stores those. Each entry
+  those are stored as plain tables. Each entry
   not read (a sheet, page, cell, or a figure too large to store) is a `not_read` finding that holds the document until
   the user accepts it or Claude fixes it.
 - Periods: Indian fiscal year (Apr-Mar) by default, `period_end` stored. `FY25` is the year to 31 March 2025;
@@ -204,17 +204,21 @@ script files, and is not enforcement: the controls are E801 and E802.
   transaction. A file it superseded is current again; forensic flags, reconciliation and sample lines made from it
   stay as run and name the command that runs them again. A closed engagement's files are refused (E803). Gates reopen
   as on any load.
-- **Plain tables.** A file no kind reads can be stored as it is with `fin ingest <co> <file> --kind table`; fin never picks this kind itself, and it takes no engagement, `--profile` or
-  `--unit`. Each sheet of a workbook (.xlsx, .xlsm, .xls), or a CSV file, that holds any cell becomes one table in the
+- **Plain tables.** Every sheet or CSV file no kind reads is stored as it is by the ingest that meets it, with no engagement, so
+  all of a data room can be read with `fin sql`; `--kind table` does it for one file (no `--profile` or `--unit`).
+  A file loaded later as its kind replaces its plain tables, but for the sheets that load did not read. Each sheet of a workbook (.xlsx, .xlsm, .xls), or a CSV file, that holds any cell becomes one table in the
   company database's schema `plain` (`plain.<file>_<sheet>`, or `plain.<file>` for one table): its first non-blank
-  row is the header (column names in lower case; a blank header is `column_<letter>`), every later non-blank row a
-  row with its sheet row in `source_row`, so evidence is file + sheet!row. A column is BOOLEAN, BIGINT, DECIMAL (each
+  row, or the widest row of names below a title, is the header (column names in lower case; a blank header is `column_<letter>`), every later non-blank row a
+  row with its sheet row in `source_row`, so evidence is file + sheet!row. The title lines above the header are kept in `table_sheets.above`; a sheet with
+  more than 15 of them (accounting policies, notes) is stored whole, as text in the columns `a`, `b`, `c`. A Total or
+  Grand Total row at the foot is left out of the rows, so a sum does not count it twice, and is kept in
+  `table_sheets.totals`. A Word or PowerPoint file (.docx, .pptx) is one table of its paragraphs (`slide`, `text`). A column is BOOLEAN, BIGINT, DECIMAL (each
   number exactly as stored), DATE or TIMESTAMP when all its values are, else text (a CSV's plain integers, decimals
   and YYYY-MM-DD dates are typed; `00123` stays text). Masking keeps its rules: a cell or header that is a value
   masked elsewhere is stored as its token, and a known bank account number in a text as its token; nothing new is
-  tokenised. The same file again is E105, a file of another type E101, one with no cell E204. `fin status` lists the
+  tokenised, so a name no other file has is stored as filed. The same file again is E105, a file of another type E101, one with no cell E204. `fin status --full` lists the
   tables, `fin sql` reads them (`SELECT * FROM plain.rates`), `fin sql --write` refuses them (E505), and
-  `fin document delete-table <co> <load>` drops a load's tables after a backup.
+  `fin document delete-table <co> <load>` drops a load's tables after a backup, and a folder does not store that file again.
   Plain tables never feed statements, metrics, checks or reconciliations.
 
 ## 9. Error handling
@@ -269,7 +273,7 @@ this fin's schema files and names what cannot be added that way.
 
 **Backups.** A run that changes a database, a decision store or the playbook first copies it to `backups/<run_id>/` (on
 a Mac a clone that takes no extra space until something changes). A run that changed nothing, or was refused, keeps no
-copy. For each company the latest 20 stay, and the last of each day for 30 days; a backup that holds removed files
+copy. For each company the latest 20 stay (5 on Linux, where each is a full copy), and the last of each day for 30 days; a backup that holds removed files
 (`fin delete`, `fin document delete`) always stays. `fin doctor` shows what they take. A full disk is E016.
 Loading a file makes no backup: it loads whole or not at all, and `fin document delete` takes it out.
 
@@ -406,8 +410,8 @@ documents, fin against a reading) or that fin cannot read as filed (a page, shee
 unit in another currency: `not_read`; a year defined differently: `period_conflict`, E411) is a finding to show,
 never a failure; only a file with nothing readable, or a period fin cannot tell, fails. A finding (E401-E405,
 E410, E411, `not_read`) is stored in the company `findings` table and `audit.findings`, and the document is
-committed but held (out of `current_facts` and the metrics) until the user saves it as is (`fin findings accept`:
-findings accepted, then loaded as filed when nothing else holds it) or has Claude fix it (`fin map set`,
+committed but held (out of `current_facts` and the metrics) until the user saves it as is (`fin findings accept`, by id or with
+`--file` and `--kind` every one of a kind on a file: findings accepted, then loaded as filed when nothing else holds it) or has Claude fix it (`fin map set`,
 `fin review confirm`, `fin ingest --force` with `--unit` or a reading). After each fix the held documents and the loaded documents whose facts changed are checked again with no re-ingest, and a finding no longer
 found is resolved. A held document whose findings are all accepted is checked again against the loaded documents
 before it loads, so a figure that differs from one loaded meanwhile is a new finding and the document stays held.
@@ -417,14 +421,14 @@ is mapped (before that, a P&L's mapped costs other than finance cost and depreci
 half a printed unit for the subtotal and each line, whichever is larger, and a total expenditure printed above interest
 and depreciation is checked without them. When the cash flow
 prints a profit before tax, it is compared with the P&L's for the same period and scope (E410). A finding on lines mapped in review or with `fin map set` names those mappings (`fin findings list`
-prints each once, with its `fin map set`), so a wrong mapping can be changed instead. A verify finding is kept with the
+prints each once, with its `fin map set`, and more than three of one kind on one file as one line with their count and the first), so a wrong mapping can be changed instead. A verify finding is kept with the
 document but does not hold it.
 
 `fin status` is the one answer to what is loaded, stored and waiting: per company the periods loaded and gaps, held
 documents, findings, pending mappings, what waits for the user kind by kind (the counts the deal page shows), figures read by
-Claude and by the add-on, figures stated or corrected, inbox files not ingested, and the checks that did not run with
-what would make each run ("confirm a cash and a closing_cash figure for FY24 standalone: map its line (fin review list), or state it
-(fin fact state)"). With an open engagement it adds the plan, and always its memory: every
+Claude and by the add-on, figures stated or corrected, files not loaded yet, files fin cannot load and why, how many plain tables there are, and the checks that did not run (with `--full`,
+what would make each run: "confirm a cash and a closing_cash figure for FY24 standalone: map its line (fin review list), or state it
+(fin fact state)"). It prints only the lines that say something, and lists as counts; `--full` prints all. With an open engagement it adds the plan, and always its memory: every
 playbook entry and rule in force with its source, the saved metrics and checks, the measures, the column profiles and
 the data-folder templates, each with its status and marked when every company shares it.
 
@@ -520,11 +524,12 @@ works as any other.
   approving first: what a file loads is undone with `fin document delete`, and each decision on it (a held finding, a
   mapping, a merge) is still the user's.
 - **The summary** gives counts, not contents: loaded per kind with the periods, held for a finding, waiting for an
-  engagement, not loaded with the reason and what to do, and what waits for the user. `--json` has a row per file.
+  engagement, stored as plain tables (those that look like a kind by their name wait for a column profile, grouped by
+  that kind with one next command), not loaded with the reason and what to do, and what waits for the user. `--json` has a row per file.
   `--check` says what each file would load as and loads nothing (an archive is still unpacked).
 - **Not loaded, and said**: a Google Docs or Sheets link file (it holds no data: in Google Drive choose File > Download
   > Excel), a file Google Drive keeps online only (never opened, since that would download it), an empty file, a link,
-  a file no profile reads, other archive types (.rar, .7z).
+  a file of another type, other archive types (.rar, .7z).
 - **Archives**: a `.zip` (and archives inside it, up to three deep) is unpacked into its own folder. It is refused, with
   nothing unpacked, when an entry is absolute, names a drive, climbs out with `..`, is a link or repeats a path, when it
   has a password, or when its content passes `[dataroom] archive_limit_mb` (default 2048, shared with the archives
@@ -840,7 +845,7 @@ Concepts:
   `books_lower`, `books_higher`, `no_books_figure`), and the figure used and why (`source_conflict`). `fin claims
   query <co> <id> --question` drafts a query with both figures; `fin claims drop` sets one aside (E876).
 - **Information request list**: the minimum data pack (`templates/fdd/data_pack.toml`, or the data folder's once the
-  user confirmed it) checked against what the open engagement has loaded. `fin requests list <co>` says per item loaded, partly (the periods missing) or missing, with its files and the due date the user set
+  user confirmed it) checked against what the open engagement has loaded. `fin requests list <co>` says per item loaded, partly (the periods missing), as plain tables (a file named like it is stored, not loaded as its kind) or missing, with its files and the due date the user set
   (`fin requests set <co> <item> --due YYYY-MM-DD`). A document fin does not load (kind `other`: contracts, MIS, ageings, litigation)
   is received when the user says so (`--received`). The register of the year before the first year in scope is asked for too; `fin requests export <co>` writes it to Excel for the user to
   send. E884 for a list or item that cannot be used.

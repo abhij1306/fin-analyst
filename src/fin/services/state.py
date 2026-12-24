@@ -61,6 +61,7 @@ def brief(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
         short = one | {
             "waiting": {kind: n for kind, n in one["waiting"].items() if n},
             "checks_not_run": brief_checks(one["checks_not_run"]),
+            "plain_tables": len(one["plain_tables"]),
             "plan": None if one["plan"] is None else grouped(one["plan"]),
             "memory": one["memory"]
             | {"rules": changed, "rules_at_default": len(rules) - len(changed)},

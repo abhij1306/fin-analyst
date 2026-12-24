@@ -200,7 +200,7 @@ def test_a_workbook_whose_only_figures_have_no_label_fails_naming_the_cells(
     header = next(n for n, row in enumerate(sheet) if row == HEADER)
     path = workbook(tmp_path / "bs.xlsx", (title, [*sheet[: header + 1], [None, None, 7, 8]]))
 
-    out = ingest(str(path))
+    out = ingest(str(path), "--kind", "statements")
 
     row = header + 2
     named = f"cell C{row}: a row of figures with no label (C{row}, D{row}) was not read"

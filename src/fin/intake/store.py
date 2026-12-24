@@ -16,7 +16,7 @@ from fin.diligence.bank_mask import mask_name
 from fin.diligence.mask import Masker
 from fin.extract.profiles import KINDS
 from fin.ingest_read import is_document
-from fin.intake.kinds import GOOGLE_LINKS
+from fin.intake.kinds import GOOGLE_LINKS, REASONS
 from fin.paths import inbox_dir
 
 DATALESS = 0x40000000  # ext: macOS SF_DATALESS, a cloud file whose content is not on this disk
@@ -34,8 +34,6 @@ SELECT sha256, 'reference file #' || max(ref_file_id), false FROM reference_file
 UNION ALL
 SELECT sha256, 'operating figures (load ' || max(file_id) || ')', false FROM operating_files
 GROUP BY sha256
-UNION ALL
-SELECT sha256, 'table load ' || max(file_id), false FROM table_files GROUP BY sha256
 """
 
 
@@ -72,19 +70,23 @@ class File:
 
 @dataclass(frozen=True)
 class Loads:
-    """Where each content is loaded (`where`: sha256 -> what holds it), which wait on their findings
-    (`held`), and whether an engagement is open."""
+    """Where each content is loaded as its kind (`where`: sha256 -> what holds it), which wait on
+    their findings (`held`), whether an engagement is open, and which are stored as plain tables
+    (`tables`; a file loaded as its kind takes their place)."""
 
     where: dict[str, str]
     held: set[str]
     engagement: bool
+    tables: frozenset[str] = frozenset()
 
 
 def loads(con: duckdb.DuckDBPyConnection) -> Loads:
     found = con.execute(LOADED).fetchall()
     row = con.execute(f"SELECT {OPEN}").fetchone()
     held = {sha for sha, _, waits in found if waits}
-    return Loads({sha: where for sha, where, _ in found}, held, bool(row and row[0] is not None))
+    tables = frozenset(sha for (sha,) in con.execute("SELECT sha256 FROM table_files").fetchall())
+    where = {sha: where for sha, where, _ in found}
+    return Loads(where, held, bool(row and row[0] is not None), tables)
 
 
 def remembered(con: duckdb.DuckDBPyConnection) -> dict[str, File]:
@@ -138,11 +140,22 @@ def forget(con: duckdb.DuckDBPyConnection, sha256: str) -> None:
     )
 
 
-def not_loaded(root: Path, company: str, con: duckdb.DuckDBPyConnection | None) -> list[str]:
-    """The names of the files `fin ingest <co>` would load now: new or changed in the company's
-    folders since the last run and of a content not loaded, or recognised and not loaded."""
+@dataclass(frozen=True)
+class Left:
+    """The files of a company's folders that are loaded as nothing, by name: `waiting`, which
+    `fin ingest <co>` would load now (new, changed, or recognised and not loaded), and `unread`,
+    which fin cannot load, each with why: how its load failed, or the reason it has no kind
+    (`fin.intake.kinds.REASONS`)."""
+
+    waiting: list[str]
+    unread: dict[str, str]
+
+
+def not_loaded(root: Path, company: str, con: duckdb.DuckDBPyConnection | None) -> Left:
+    """What is left of the company's folders (its inbox and those given before)."""
     known = remembered(con) if con is not None else {}
-    done = loads(con).where if con is not None else {}
+    done = loads(con) if con is not None else Loads({}, set(), False)
+    held = done.where.keys() | done.tables
     given = [Path(f) for f in folders(con)] if con is not None else []
     out: dict[str, str] = {}
     for folder in {inbox_dir(root, company), *given}:
@@ -155,13 +168,18 @@ def not_loaded(root: Path, company: str, con: duckdb.DuckDBPyConnection | None) 
             seen = known.get(str(path))
             if not path.is_file() or (seen is not None and unchanged(seen, path)):
                 continue
-            if not_here(path) is None and content_hash(path) not in done:
+            if not_here(path) is None and content_hash(path) not in held:
                 out[str(path)] = "/".join(parts)
+    unread = {}
     for f in known.values():
         path = Path(f.location)
-        if f.usable and f.sha256 not in done and path.is_file() and unchanged(f, path):
+        if f.removed or not path.is_file() or not unchanged(f, path):
+            continue
+        if f.usable and f.sha256 not in done.where:
             out.setdefault(str(f.sha256), f.name)
-    return sorted(out.values())
+        elif f.reason is not None and f.sha256 not in held:
+            unread[f.name] = f.failure or REASONS[f.reason][0]
+    return Left(sorted(out.values()), dict(sorted(unread.items())))
 
 
 def unchanged(seen: File, path: Path) -> bool:

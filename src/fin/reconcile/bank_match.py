@@ -24,11 +24,13 @@ receipt is compared with the Amount of an invoice in that currency only, exactly
 is unmatched.
 """
 
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from functools import cached_property
 from itertools import product
 from typing import cast
 
@@ -68,7 +70,7 @@ class Invoice:
     def lines(self) -> tuple[Row, ...]:
         return self.rows or ((self.key, self.amount, self.amount_inr),)
 
-    @property
+    @cached_property
     def due_inr(self) -> Decimal:
         """What the customer owes in rupees: Amount in Rs plus its GST (Amount in Rs alone when the
         register has no GST for the invoice: `tax` None)."""
@@ -106,6 +108,8 @@ TERMS = [
     Terms(Decimal(gst) / 100, Decimal(tds) / 100)
     for gst, tds in product(("0", "18", "12", "5", "28"), ("0", "2", "10", "0.1", "1", "5"))
 ]
+NO_GST = [t for t in TERMS if not t.gst]
+"""The terms for an invoice whose GST the register gives."""
 
 
 @dataclass(frozen=True)
@@ -231,7 +235,8 @@ class _Pool:
         """`party_amount_date`; returns the terms each party pays under (`USUAL`)."""
         index: dict[tuple[str, str, Terms, int], list[Invoice]] = defaultdict(list)
         for inv in self.invoices.values():
-            for terms, currency in product(TERMS, {"INR", inv.currency}):
+            apply = TERMS if inv.tax is None else NO_GST
+            for terms, currency in product(apply, {"INR", inv.currency}):
                 if inv.party and (owed := terms.owed(inv, currency)) is not None:
                     index[inv.party, currency, terms, int(owed)].append(inv)
 
@@ -244,10 +249,11 @@ class _Pool:
                 and agrees(terms, r.amount, r.currency, (i,)) and self.holds(r, (i,))
             ]  # fmt: skip
 
+        known = NO_GST if all(i.tax is not None for i in self.invoices.values()) else TERMS
         hits: dict[str, Counter[Terms]] = defaultdict(Counter)
         for r in self.receipts.values():
             if r.party:
-                hits[r.party].update(terms for terms in TERMS if fits(r, terms))
+                hits[r.party].update(terms for terms in known if fits(r, terms))
         usual = {
             party: [t for t, n in found.most_common() if n >= found.most_common(1)[0][1] * USUAL]
             for party, found in hits.items()
@@ -265,6 +271,8 @@ class _Pool:
         open_: dict[str | None, list[Invoice]] = defaultdict(list)
         for inv in self.invoices.values():
             open_[inv.party].append(inv)
+        days = {party: [i.day for i in found] for party, found in open_.items()}
+        due: dict[tuple[str, Terms], list[Decimal | None]] = {}
         for r in list(self.receipts.values()):
             named = [
                 self.invoices[k].party for k in self.named.get(r.key, ()) if k in self.invoices
@@ -272,9 +280,20 @@ class _Pool:
             party = r.party or next(iter(named), None)
             if party is None or r.currency != "INR":
                 continue
-            mine = [i for i in open_[party] if self.near(r, i) and i.day <= r.day]
+            dated = days.get(party, [])
+            first = bisect_left(dated, r.day - timedelta(days=self.window))
+            last = bisect_right(dated, r.day)
+            at = [n for n in range(first, last) if open_[party][n].key in self.invoices]
+            mine = [open_[party][n] for n in at]
+            taxed = all(i.tax is not None for i in mine)
             for terms in usual.get(party) or TERMS:
-                found = [x for x in _runs(terms, r.amount, mine) if self.holds(r, x)]
+                if taxed and terms.gst:
+                    continue
+                if (owed := due.get((party, terms))) is None:
+                    owed = due[party, terms] = [terms.owed(i, "INR") for i in open_[party]]
+                found = [
+                    x for x in _runs([owed[n] for n in at], r.amount, mine) if self.holds(r, x)
+                ]
                 if len(found) == 1:
                     self.take(Group("party_oldest", (r,), found[0], terms))
                     break
@@ -283,17 +302,23 @@ class _Pool:
         return self.named.get(r.key, set()) <= {i.key for i in invoices}
 
 
-def _runs(terms: Terms, paid: Decimal, invoices: list[Invoice]) -> list[tuple[Invoice, ...]]:
-    owed = [terms.owed(i, "INR") for i in invoices]
+def _runs(
+    owed: list[Decimal | None], paid: Decimal, invoices: list[Invoice]
+) -> list[tuple[Invoice, ...]]:
+    """The runs of two or more `invoices` whose `owed` amounts add up to what was paid."""
     found = []
+    rising = all(amount is None or amount >= 0 for amount in owed)
+    low, high = paid - RUPEE, paid + RUPEE
     for first in range(len(invoices)):
         total = Decimal(0)
         for last in range(first, min(first + RUN, len(invoices))):
             if (amount := owed[last]) is None:
                 break
             total += amount
-            if last > first and abs(total - paid) <= RUPEE:
+            if last > first and low <= total <= high:
                 found.append(tuple(invoices[first : last + 1]))
+            if rising and total > high:
+                break
     return found
 
 

@@ -2,22 +2,22 @@
 something about, each reason with its next step once. Never the content of a file."""
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from fin.diligence.bank_mask import hide_numbers
 from fin.ingest import Outcome
-from fin.intake.kinds import REASONS
-from fin.intake.load import Load
+from fin.intake.kinds import AS_TABLES, REASONS, has_kind, likely_kind
+from fin.intake.load import TABLES, Load
 from fin.intake.store import File, Loads
+from fin.output.listed import few
 
 SHOWN = 8
 WIDTH = 220
 DATABOOK = "reference_databook"
 ACTION = re.compile(r"`fin |not mapped|not confirmed|missing|\bE\d{3}\b")
 SAID_BELOW = re.compile(r"`fin (map|findings list) ")
-STATES = ("loaded", "held", "already loaded", "failed", "waiting for an engagement")
+STATES = ("loaded", "held", "already loaded", TABLES, "failed", "waiting for an engagement")
 STATES += ("to load", "removed by you", "not loaded", "copy", "archive")
 
 
@@ -57,16 +57,11 @@ class Report:
         if f.removed:
             return "removed by you"
         if f.reason is not None:
-            return "not loaded"
+            stored = f.sha256 in self.before.tables or (self.check and f.reason in AS_TABLES)
+            return TABLES if stored else "not loaded"
         if f.of_engagement and not self.before.engagement:
             return "waiting for an engagement"
         return "to load"
-
-
-def _names(names: Iterable[str]) -> str:
-    listed = list(names)
-    more = len(listed) - SHOWN
-    return ", ".join(listed[:SHOWN]) + (f" and {more} more (--json lists all)" if more > 0 else "")
 
 
 def _clip(text: str) -> str:
@@ -115,13 +110,14 @@ def format_report(r: Report) -> list[str]:
             "command again",
         ]
     out += _changed(r)
+    out += _tables(r, by.get(TABLES, []))
     unread = by.get("not loaded", [])
     out += _not_loaded([f for f in unread if r.check or not f.told], r.company)
     if told := [f.name for f in unread if f.told and not r.check]:
-        out.append(f"not loaded, as before: {_names(told)} (--check says why)")
+        out.append(f"not loaded, as before: {few(told, SHOWN)} (--check says why)")
     if removed := by.get("removed by you"):
         out += [
-            f"deleted from fin before, not loaded again: {_names(f.name for f in removed)}",
+            f"deleted from fin before, not loaded again: {few([f.name for f in removed], SHOWN)}",
             f"  next: to load one: fin ingest {r.company} <file>",
         ]
     out += _notes(r)
@@ -145,7 +141,7 @@ def _apart(files: list[File], company: str) -> list[str]:
     if not books:
         return []
     return [
-        f"a third party's databook, kept apart from the company's figures: {_names(books)}",
+        f"a third party's databook, kept apart from the company's figures: {few(books, SHOWN)}",
         f"  if it is the company's own: fin ingest {company} <file> --kind statements",
     ]
 
@@ -184,14 +180,44 @@ def _changed(r: Report) -> list[str]:
     ]
 
 
+def _tables(r: Report, files: list[File]) -> list[str]:
+    """What is stored as plain tables, in one line, and the files among them that a column profile
+    would load as their kind, by likely kind, with the one step that does it."""
+    now = [f for f in files if f.location in r.done]
+    others = [d for d in r.done.values() if d.tables and d.outcome.state != TABLES]
+    out = []
+    if r.done and (now or others):
+        count = sum(r.done[f.location].tables for f in now) + sum(d.tables for d in others)
+        rest = f" and the other sheets of {len(others)} loaded files" if others else ""
+        out.append(
+            f"stored as {count} plain tables for `fin sql`: {len(now)} files no kind reads{rest} "
+            f"(`fin status {r.company} --full` lists them)"
+        )
+    waiting: dict[str, list[str]] = {}
+    unsure = []
+    for f in files:
+        kind = likely_kind(f.name) if f.reason in ("no_layout", "statements_unreadable") else None
+        if kind:
+            waiting.setdefault(kind, []).append(f.name.rsplit("/", 1)[-1])
+        elif f.reason in ("several_kinds", "statements_unreadable") and has_kind(f.name):
+            unsure.append(f)
+    if waiting:
+        out.append("would load as their kind with a column profile (kind by the file's name):")
+        out += [f"  {kind} {len(names)}: {few(names)}" for kind, names in waiting.items()]
+        out.append(f"  next: {REASONS['no_layout'][1].replace('<company>', r.company)}")
+    return out + _not_loaded(unsure, r.company)
+
+
 def _not_loaded(files: list[File], company: str) -> list[str]:
+    """Each reason once with its files and next step; a file stored as plain tables says so."""
     groups: dict[str, list[str]] = {}
     for f in files:
         groups.setdefault(str(f.reason), []).append(f.name)
     out = []
     for reason, names in groups.items():
         why, step = REASONS[reason]
-        out += [f"not loaded: {_names(names)}: {why}",
+        said = "only as plain tables" if reason in AS_TABLES else "not loaded"
+        out += [f"{said}: {few(names, SHOWN)}: {why}",
                 f"  next: {step.replace('<company>', company)}"]  # fmt: skip
     return out
 
@@ -206,7 +232,7 @@ def _notes(r: Report) -> list[str]:
         for text in (*done.lines, *done.outcome.text.splitlines()[1:]):
             if ACTION.search(text) and not SAID_BELOW.search(text):
                 notes.setdefault(_clip(text), []).append(f.name)
-    return [f"note: {_names(names)}: {text}" for text, names in notes.items()]
+    return [f"note: {few(names, SHOWN)}: {text}" for text, names in notes.items()]
 
 
 def as_data(r: Report) -> dict[str, Any]:
@@ -224,6 +250,6 @@ def as_data(r: Report) -> dict[str, Any]:
             o = done.outcome
             given = {"code": o.code, "doc_id": o.doc_id, "periods": list(o.periods),
                      "findings": o.findings, "next": o.next}  # fmt: skip
-            entry |= {k: v for k, v in given.items() if v}
+            entry |= {k: v for k, v in (given | {"tables": done.tables}).items() if v}
         files.append(entry)
     return {"company": r.company, "files": files, "waiting": r.waiting}

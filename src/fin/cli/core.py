@@ -1,6 +1,7 @@
 """The `fin` app: the root Typer, the `--version` option, the groups from other packages, and the
 helpers every command module shares. To add a command group, see docs/development.md."""
 
+import gc
 from typing import Annotated
 
 import typer
@@ -37,6 +38,12 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
+def _collect_seldom() -> None:
+    """A command is one short process that holds up to millions of rows: walking them at Python's
+    default pace took a quarter of `fin status` on a large company."""
+    gc.set_threshold(200_000, 50, 100)
+
+
 @app.callback()
 def main(
     ctx: typer.Context,
@@ -46,6 +53,7 @@ def main(
     ] = False,
 ) -> None:
     """Local financial health analysis."""
+    _collect_seldom()
     ctx.with_resource(masked_output())
 
 

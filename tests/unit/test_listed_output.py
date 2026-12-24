@@ -125,7 +125,7 @@ def test_a_list_command_is_cut_unless_full(data: Path, monkeypatch: pytest.Monke
         data,
         "INSERT INTO findings (check_name, code, finding, message, status, run_id, "
         "recorded_at, status_run_id, status_at) "
-        "SELECT 'c', 'E411', 'f', 'finding ' || i, 'open', 'r0', now(), 'r0', now() "
+        "SELECT 'c', 'E411', 'f' || i, 'finding ' || i, 'open', 'r0', now(), 'r0', now() "
         "FROM range(30) t(i)",
     )
     whole = json.loads(fin("findings", "list", "acme", "--json", "--full").stdout)

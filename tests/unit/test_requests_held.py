@@ -45,5 +45,5 @@ def test_the_request_list_names_a_held_statements_file(root: Path) -> None:
         assert held(con, ["FY24"]) == []
     row = {"item": "audited", "status": "partly", "priority": "high", "due_date": None,
            "title": "Audited statements", "missing_periods": ["FY25"], "files": ["fy24.xlsx"],
-           "held": ["report_fy25.pdf"]}  # fmt: skip
+           "tables": [], "held": ["report_fy25.pdf"]}  # fmt: skip
     assert "held, its findings wait for the user: report_fy25.pdf" in format_item(row)

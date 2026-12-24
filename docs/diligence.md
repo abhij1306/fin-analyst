@@ -158,7 +158,8 @@ copy whose data the new file covers is superseded without asking.
 - **Column profiles** read each export's headers; none that fits is E807: fin drafts one (`fin profile propose`),
   the user confirms it, and the file is loaded again ([product.md](product.md#column-profiles)). Meanwhile a trial
   balance, Ledger Vouchers, fixed-asset register or stock summary loads as plain tables with a `no_profile` finding
-  (kinds with masked fields stay E807: a plain table makes no new token).
+  (the kinds with masked fields stay E807 for a file named with its kind; a folder stores them as plain tables, which
+  make no new token: a name is as filed until the file loads as its kind).
 - **Trial balance and Ledger Vouchers**: the period comes from the export's header lines and must be one full fiscal
   year of the engagement (E808); basis `audited`. A Tally trial balance is read with its Debit and Credit columns, or from one
   Closing Balance column whose Dr or Cr is in the text, the number format or a Dr/Cr column. Group and sub-group
@@ -208,7 +209,7 @@ account number (`ACCT-0001`), and the parent group Claude proposes for a custome
 never shares a token with a name of another kind). The same value keeps its first token in every file, whatever kind it is found as later.
 The trial balance and Ledger Vouchers (ledgers, party ledgers, particulars), bank remarks and references, the other
 register columns and all free text (contract terms, FDD text, query answers, reasons stored with proposals) are
-stored as filed or written. A plain table (`--kind table`) makes no new token, but a cell or header that is a value
+stored as filed or written. A plain table makes no new token, but a cell or header that is a value
 masked elsewhere is stored as its token, and a known account number in its text as its token.
 
 Party matching: a ledger, a Ledger Vouchers particulars or a bank line that names a register customer or vendor is

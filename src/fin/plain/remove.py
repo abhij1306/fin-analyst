@@ -1,7 +1,8 @@
 """The plain tables of a company (`fin.plain.load`): list them (`fin status`) and
 remove one load made by mistake (`fin document delete-table`). Its tables
 and rows go in one transaction with its `table_files` and `table_sheets` rows; its archived copy
-goes unless another load uses it; everything is backed up first and one `deletions` audit row is
+goes unless another load uses it; a folder does not store the file again by itself
+(`fin.intake.store.forget`); everything is backed up first and one `deletions` audit row is
 appended (`fin.removal`)."""
 
 from pathlib import Path
@@ -11,8 +12,9 @@ from fin.audit.errors import DependencyMissing
 from fin.audit.logger import Run
 from fin.db.conn import connect, transaction
 from fin.db.rows import fetch_dicts
+from fin.intake.store import forget
 from fin.paths import company_db_path
-from fin.plain.load import SCHEMA
+from fin.plain.load import SCHEMA, drop
 from fin.removal import back_up, existing, remove_files, unused
 
 TABLES = """
@@ -49,13 +51,6 @@ def delete_table(run: Run, company: str, file_id: int) -> list[str]:
         raise DependencyMissing(f"no database for company {company!r}; nothing to delete")
     with connect(db) as con:
         found = fetch_dicts(con, "SELECT * FROM table_files WHERE file_id = ?", [file_id])
-        names = [
-            n
-            for (n,) in con.execute(
-                "SELECT table_name FROM table_sheets WHERE file_id = ? ORDER BY table_name",
-                [file_id],
-            ).fetchall()
-        ]
     if not found:
         raise DependencyMissing(
             f"{company} has no table load {file_id} (fin status {company}); nothing deleted"
@@ -64,10 +59,8 @@ def delete_table(run: Run, company: str, file_id: int) -> list[str]:
     paths = existing(run.root, {file["archive_path"]})
     backup = back_up(run, company, paths)
     with connect(db, write=True) as con, run.holding(), transaction(con):
-        for name in names:
-            con.execute(f'DROP TABLE {SCHEMA}."{name}"')
-        con.execute("DELETE FROM table_sheets WHERE file_id = ?", [file_id])
-        con.execute("DELETE FROM table_files WHERE file_id = ?", [file_id])
+        names = drop(con, file_id)
+        forget(con, file["sha256"])
         files = unused(con, paths)
     remove_files(run, company, files, {"table_files": 1, "table_sheets": len(names)}, backup)
     run.event("delete", f"{company}/{file['file_name']}: table load {file_id} removed")

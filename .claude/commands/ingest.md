@@ -10,10 +10,12 @@ Load files for: $ARGUMENTS
    content and prints one summary. Do not list or open the folder's files yourself.
    - "need an open engagement": ask for the years in scope and any part year, run
      `uv run fin engagement open <company> --periods FY24,FY25 [--stub FY26-YTD-SEP]`, then the same ingest again.
+   - "stored as plain tables": nothing to do; `fin sql` reads them (`plain.<file>_<sheet>`). Those listed under a
+     likely kind load as it once their profile is confirmed: run the one next command printed, a file per layout.
    - "not loaded" lines say why and what to do; pass them on. A Google Docs or Sheets link holds no data: the user
      downloads it as Excel (File > Download) into the folder. An online-only file: they make it available offline.
    - One file as a kind you name: `fin ingest <company> <file> --kind <kind>` (`--help` lists them; `statements` for
-     the company's own accounts, `table` for a sheet nothing else reads). `--check` shows what a load would do.
+     the company's own accounts). `--check` shows what a load would do.
    - E807, no profile reads an export's headers: normal for a company's own export. Run
      `uv run fin profile propose <company> <file>...` for all such files at once: fin drafts each mapping. Show the user
      the preview (the mapping, the columns left out, the totals, the unit); they confirm
@@ -34,7 +36,7 @@ Load files for: $ARGUMENTS
    until the user decides. `uv run fin findings list <company>`: say what differs, neutrally, and ask **save as is, or
    have Claude fix it?**
    - A restated year (E404) holds nothing: name the period and the document used (`fin sources list <company>`).
-   - As is: `fin findings accept <company> <ids>`.
+   - As is: `fin findings accept <company> <ids>`, or `--file <name> --kind <kind>` for a line with a count.
    - Fix, only fin's own reading, after looking at the cell or page: a wrong account (`fin map set <company>
      --statement <s> --label "<label>" --account <account>`), a misread figure (`fin fact correct <company> <fact_id>
      --value <v> --reason "<why>"`), a line the document leaves out (`fin fact state`), no unit line (ask, then

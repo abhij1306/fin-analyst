@@ -23,7 +23,9 @@ if TYPE_CHECKING:
 _CLONEFILE = ctypes.CDLL(None).clonefile if sys.platform == "darwin" else None
 DELETED = "deleted"
 """The empty file in the backup of a deleted company: the only copy of it, so `prune` keeps it."""
-KEEP_LATEST = 20
+KEEP_LATEST = 20 if sys.platform == "darwin" else 5
+"""A clone takes no space until the database changes; a full copy takes its whole size, and a
+decision a minute filled 2 GB with copies of one 84 MB database."""
 KEEP_DAILY = timedelta(days=30)
 CHANGED_ONLY = ("companies", "shared", "templates")
 """The folders a change backs up. A backup that holds any other folder is of files that were

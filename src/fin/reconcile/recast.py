@@ -107,7 +107,11 @@ def usable(start: date | None, end: date | None) -> bool:
 
 
 def _lines(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[Any]:
-    return con.execute(_LINES, [engagement_id]).fetchall()
+    """The sales register lines, read once per state of the database (`remembered`)."""
+    key = ("recast lines", engagement_id)
+    return remembered(
+        con, key, lambda: con.execute(_LINES, [engagement_id]).fetchall(), shared=True
+    )
 
 
 def has_lines(con: duckdb.DuckDBPyConnection, engagement_id: int) -> bool:
@@ -189,6 +193,8 @@ def _tally_line(tally: _Tally, row: tuple[Any, ...]) -> None:
     ok = usable(start, end)
     ref = (row[1], row[2], row[3])
     recast_refs, booked_refs = tally.refs.setdefault(number, ([], []))
+    if not ok and month not in tally.inside:
+        return
     if month in tally.inside:
         booked_refs.append(ref)
         if not ok and (row[10] or tally.timing.nothing):

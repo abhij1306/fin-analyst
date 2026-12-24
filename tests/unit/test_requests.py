@@ -125,6 +125,26 @@ def test_the_register_of_the_year_before_the_first_is_asked_for(root: Path) -> N
     assert (item["periods"], item["status"]) == (["FY23"], "missing")
 
 
+def test_a_file_stored_as_plain_tables_is_named_beside_its_item(root: Path) -> None:
+    for n, name in enumerate(["Customer_contracts_2025.xlsx", "Trial Balance FY24.xlsx"], 1):
+        execute(
+            root,
+            "INSERT INTO table_files (file_id, file_name, sha256, archive_path, run_id, loaded_at) "
+            "VALUES (?, ?, ?, 'x', 'r0', now())",
+            [n, name, str(n)],
+        )
+
+    found = items(root)
+
+    for item, name in (
+        ("customer_contracts", "Customer_contracts_2025.xlsx"),
+        ("trial_balance", "Trial Balance FY24.xlsx"),
+    ):
+        assert (found[item]["status"], found[item]["tables"]) == ("as plain tables", [name])
+        assert found[item]["missing_periods"] == found[item]["periods"]
+    assert found["bank_statements"]["tables"] == []
+
+
 def test_export_writes_the_list_for_the_user_to_send(root: Path) -> None:
     source(root, "payroll", "FY25", "=payroll.xlsx")
     r = run(root)

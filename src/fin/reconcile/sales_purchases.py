@@ -53,12 +53,14 @@ def _purchases(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[Any]:
 
 def _sales(con: duckdb.DuckDBPyConnection, engagement_id: int, period: str) -> list[dict[str, Any]]:
     """The period's core sales lines; every period's are read in one query once per state of the
-    database (`remembered`)."""
+    database (`remembered`), and only read."""
     return _by_period(con, "sales", engagement_id).get(period, [])
 
 
 def _by_period(con: duckdb.DuckDBPyConnection, what: str, engagement_id: int) -> dict[str, Any]:
-    return remembered(con, (what, engagement_id), lambda: _READS[what](con, engagement_id))
+    return remembered(
+        con, (what, engagement_id), lambda: _READS[what](con, engagement_id), shared=True
+    )
 
 
 def _all_sales(con: duckdb.DuckDBPyConnection, engagement_id: int) -> dict[str, Any]:

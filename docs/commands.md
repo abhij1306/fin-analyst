@@ -58,7 +58,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 
 | Command | Options | Who |
 |---|---|---|
-| `fin ingest <co> [folder or file]` | `--force` (load again), `--unit lakhs\|crores\|millions\|thousands\|hundreds\|rupees`, `--reading <csv>` (a Claude reading of one file; with `--force` in place of fin's lines for the statements it gives), `--sheets <name>,<name>` (read only these sheets of one workbook), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock\|statements` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one; `--swap-dates` when the user agrees its dates were typed month first, [diligence.md](diligence.md#source-files); `--as-on YYYY-MM-DD` when the file states no date or period and the user gives it), `--kind table` (a file no kind reads, stored as plain tables; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what each file would load as and loads nothing ([product.md](product.md#loading-a-folder)) |
+| `fin ingest <co> [folder or file]` | `--force` (load again), `--unit lakhs\|crores\|millions\|thousands\|hundreds\|rupees`, `--reading <csv>` (a Claude reading of one file; with `--force` in place of fin's lines for the statements it gives), `--sheets <name>,<name>` (read only these sheets of one workbook), `--kind trial_balance\|ledger_vouchers\|registers\|payroll\|bank\|orderbook\|gst\|fixed_assets\|stock\|statements` with `--profile` (a source file, [diligence.md](diligence.md#source-files); `--profile` names a column profile, else the file's headers find one; `--swap-dates` when the user agrees its dates were typed month first, [diligence.md](diligence.md#source-files); `--as-on YYYY-MM-DD` when the file states no date or period and the user gives it), `--kind table` (one file stored as plain tables, as a folder does with what no kind reads; no `--profile` or `--unit`, [product.md](product.md#8-audit-and-logging)) | Either (`/ingest`; a reading only when the user asks). `--profile` needs `--kind`; `--unit` and `--kind` take one file; `--kind` not with `--force` or `--reading`. `--check` shows what each file would load as and loads nothing ([product.md](product.md#loading-a-folder)) |
 | `fin verify <co> <file>` | `--reading <csv>`, `--json` | Either (`/verify`, when the user asks) |
 | `fin payroll confirm-unit <co> <file>` | `--annual` or `--monthly` | Either, only when the user says which |
 | `fin payroll headcount <co>` | `--json` | Either |
@@ -67,7 +67,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | `fin document delete <co> <ids>` | | Either, when the user asks |
 | `fin document sources <co>` | `--json` | Either: the latest engagement's source files with their profile and unit |
 | `fin document delete-source <co> <ids>` | | Either, when the user asks: a source file loaded by mistake; a file it superseded is current again |
-| `fin document delete-table <co> <ids>` | | Either, when the user asks: a plain table load (`--kind table`) made by mistake; its tables are dropped |
+| `fin document delete-table <co> <ids>` | | Either, when the user asks: a load of plain tables that is not wanted; its tables are dropped |
 
 ## Mapping and findings
 
@@ -80,8 +80,8 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 | `fin review list [co]` | `--all`, `--full`, `--json`, `--tax`, `--ledgers`, `--customers`, `--products`, `--stock`, `--measures`, `--merges`, `--groups`, `--matches`, `--netdebt`, `--related` | Either (`/review`) |
 | `fin review confirm <co> <ids>` | `--each`, `--account`, `--name`, `--parent`, `--scope`, `--sector`, `--non-customer`, `--class` (`--products`, `--stock`), `--recurring`, `--not-recurring` (`--products`), `--tax-class`, and the kind flags of `list` | Either, confirm when the user says |
 | `fin review reject <co> <ids>` | the kind flags of `list` | Either, when the user says |
-| `fin findings list [co]` | `--full`, `--json` | Either |
-| `fin findings accept <co> <ids>` | | Either, when the user says save as is |
+| `fin findings list [co]` | `--file`, `--kind` (each finding of one line), `--full`, `--json` | Either |
+| `fin findings accept <co> <ids>` | or `--file <name> --kind <kind>`: every open one | Either, when the user says save as is |
 
 A mapping proposal below confidence 0.8 is confirmed only when named alone or with `--each`: a bulk confirm skips it
 and says so, and refuses (E304) when every id is low. `--name` and `--parent` add a new account under another name or
