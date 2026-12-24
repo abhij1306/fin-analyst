@@ -39,6 +39,15 @@ SELECT * FROM (VALUES
     ('lease_liabilities', 'debt')
 ) AS t(account, debt_class);
 
+CREATE MACRO operating_ledger(account, statement, group_name) AS
+    coalesce(statement = 'profit_and_loss', false)
+    OR coalesce(account IN ('trade_receivables', 'trade_receivables_non_current', 'trade_payables',
+        'trade_payables_non_current', 'inventories', 'raw_materials', 'work_in_progress', 'finished_goods', 'stock_in_trade',
+        'stores_and_spares', 'loose_tools', 'other_inventories', 'fixed_assets', 'ppe_net', 'capital_work_in_progress',
+        'goodwill', 'intangible_assets', 'intangible_assets_under_development', 'right_of_use_assets',
+        'investment_property', 'biological_assets', 'share_capital', 'other_equity', 'total_equity'), false)
+    OR (account IS NULL AND coalesce(lower(trim(group_name)) IN ('sundry debtors', 'sundry creditors'), false));
+
 CREATE MACRO names_restricted_cash(name) AS regexp_matches(
     lower(name),
     '\b((fixed|term)[ -]*deposits?|fd|fds|fdr|fdrs|margin|lien|escrow|earmarked|(unpaid|unclaimed) dividends?)\b'
@@ -54,17 +63,18 @@ WITH ledgers AS (
 )
 SELECT
     l.ledger, l.group_name, m.account, m.statement,
-    coalesce(c.debt_class, d.debt_class, CASE WHEN m.statement = 'profit_and_loss' THEN 'none' END) AS debt_class,
+    coalesce(c.debt_class, d.debt_class, CASE WHEN operating_ledger(m.account, m.statement, l.group_name) THEN 'none' END)
+        AS debt_class,
     CASE
         WHEN c.ledger IS NOT NULL THEN 'confirmed'
-        WHEN d.debt_class IS NOT NULL OR m.statement = 'profit_and_loss' THEN 'default'
+        WHEN d.debt_class IS NOT NULL OR operating_ledger(m.account, m.statement, l.group_name) THEN 'default'
     END AS class_source,
     d.debt_class AS default_class,
     p.class_id AS proposal_id, p.debt_class AS proposed_class
 FROM ledgers l
 LEFT JOIN ledger_accounts m ON m.ledger = l.ledger AND m.status = 'confirmed'
 LEFT JOIN netdebt_default_accounts d ON d.account = m.account
-    AND NOT (m.account = 'cash_and_bank_balances' AND names_restricted_cash(concat_ws(' ', l.ledger, l.group_name)))
+    AND NOT (d.debt_class = 'cash' AND names_restricted_cash(concat_ws(' ', l.ledger, l.group_name)))
 LEFT JOIN netdebt_classes c ON c.ledger = l.ledger AND c.status = 'confirmed'
 LEFT JOIN netdebt_classes p ON p.ledger = l.ledger AND p.status = 'proposed';
 

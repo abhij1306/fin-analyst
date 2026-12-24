@@ -35,8 +35,11 @@ CREATE TABLE disclosures (
     page INTEGER NOT NULL,
     read_by VARCHAR NOT NULL,
     run_id VARCHAR NOT NULL,
-    created_at TIMESTAMP NOT NULL
+    created_at TIMESTAMP NOT NULL,
+    cell VARCHAR
 );
+
+CREATE MACRO read_at(cell, page) AS coalesce(cell, 'p.' || page);
 
 CREATE SEQUENCE related_party_links_seq START 1;
 CREATE TABLE related_party_links (
@@ -116,7 +119,7 @@ WITH lines AS (
         CASE r.kind WHEN 'sales' THEN r.customer ELSE r.vendor END AS target,
         CASE r.kind WHEN 'sales' THEN 'customer' ELSE 'vendor' END AS link_kind
     FROM register_lines r JOIN source_files f ON f.file_id = r.file_id AND f.kind = 'registers' AND f.status = 'loaded'
-    WHERE r.product IS NOT NULL AND r.quantity > 0 AND r.period IS NOT NULL
+    WHERE r.product IS NOT NULL AND r.quantity > 0 AND r.period IS NOT NULL AND NOT is_note(r.order_type)
 ),
 party AS (
     SELECT m.party, l.engagement_id, l.kind, l.period, l.product, sum(l.quantity) AS quantity,
@@ -198,7 +201,7 @@ WITH latest AS (SELECT max(engagement_id) AS engagement_id FROM engagement),
 credits AS (
     SELECT d.engagement_id, d.period, sum(d.amount) AS credits, count(*) AS entries,
         count(DISTINCT d.counterparty) AS deductors,
-        string_agg(DISTINCT f.file_name || ' p.' || d.page, '; ') AS source
+        string_agg(DISTINCT f.file_name || ' ' || read_at(d.cell, d.page), '; ') AS source
     FROM disclosures d JOIN disclosure_files f USING (file_id) JOIN latest l ON l.engagement_id = d.engagement_id
     WHERE d.kind = 'tds_credit'
     GROUP BY ALL

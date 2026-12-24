@@ -8,8 +8,8 @@ is the more conservative (rule `source_conflict`), and whether it is given per p
 
 from dataclasses import dataclass
 
-CONCENTRATION = "customer_concentration (core)"
-TOTAL = "customer_concentration (total)"
+CONCENTRATION = "customer_concentration, by confirmed group when there is one (core)"
+TOTAL = "customer_concentration, by confirmed group when there is one (total)"
 RETENTION = "retention_by_basis (run_rate, else customer)"
 
 

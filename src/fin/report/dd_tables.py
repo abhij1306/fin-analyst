@@ -330,15 +330,17 @@ def queries_table(data: dict[str, Any], unit: Display) -> str:
 
 
 def collections_table(data: dict[str, Any], unit: Display) -> str:
-    runs = {r["period"]: r for r in data["collection_runs"]}
     rows = [
         [
             _label(r["period"], data["stub"]),
-            str(runs[r["period"]]["as_of"]) if r["period"] in runs else "",
+            str(r["as_of"]),
             _m(r["invoiced_inr"], unit),
             _m(r["received_inr"], unit),
             _m(r["partly_paid_inr"], unit),
+            _m(r["on_account_inr"], unit),
             _m(r["open_inr"], unit),
+            _m(r["balance_sheet_inr"], unit),
+            _m(r["difference_inr"], unit),
             _m(r["not_due_inr"], unit),
             _m(r["overdue_1_30_inr"], unit),
             _m(r["overdue_31_60_inr"], unit),
@@ -348,10 +350,11 @@ def collections_table(data: dict[str, Any], unit: Display) -> str:
         for r in data["collections"]
     ]
     return table(
-        ["Period", "Aged at", "Invoiced", "Received", "Partly paid", "Open", "Not yet due",
+        ["Period", "Aged at", "Invoiced", "Received", "Partly paid", "Received on account", "Open",
+         "Balance sheet", "Difference", "Not yet due",
          "Overdue 1-30 days", "31-60", "61-90", "Over 90"],
         rows,
-        "No bank statement is matched to invoices.",
+        "No sales register is loaded.",
     )  # fmt: skip
 
 
@@ -366,6 +369,7 @@ def collections_customers_table(data: dict[str, Any], unit: Display) -> str:
             _m(r["invoiced_inr"], unit),
             _m(r["received_inr"], unit),
             _m(r["partly_paid_inr"], unit),
+            _m(r["on_account_inr"], unit),
             _m(r["open_inr"], unit),
             "n/a" if r["collection_days"] is None else f"{r['collection_days']} days",
         ]
@@ -379,6 +383,7 @@ def collections_customers_table(data: dict[str, Any], unit: Display) -> str:
                 "Invoiced",
                 "Received",
                 "Partly paid",
+                "Received on account",
                 "Open",
                 "Days to collect",
             ],

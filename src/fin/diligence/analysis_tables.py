@@ -16,7 +16,8 @@ from fin.playbook.rules import known_rule
 SHOWN = frozenset({"analytics", "reports", "databook"})
 MONTHS = (
     "CAST($months AS STRUCT(month VARCHAR, segment VARCHAR, class VARCHAR, "
-    "recurring BOOLEAN, provisional BOOLEAN, carried BOOLEAN, amount DECIMAL(38, 2))[])"
+    "recurring BOOLEAN, provisional BOOLEAN, carried BOOLEAN, "
+    "amount DECIMAL(38, 2), billed DECIMAL(38, 2))[])"
 )
 TOPS = tuple(f"top{n}_share" for n in (1, 5, 10, 20, 100, 300))
 BY_YEAR = "by invoice year"
@@ -177,8 +178,9 @@ ANALYSES = (
         "customer_revenue WHERE rank <= (SELECT CAST(value AS INTEGER) FROM rule_values "
         "WHERE rule = 'top_customers')",
         ("period", "basis", "segment", "rank", "customer", "sector", "revenue", "share"),
-        "sales register, merged customers, ranked within each segment",
-        money=("revenue",), ratios=("share",), order="period, segment, rank", evidence=REGISTER,
+        "sales register, merged customers, one rank a year (non-customers have none); share of all "
+        "the year's register revenue",
+        money=("revenue",), ratios=("share",), order="period, rank", evidence=REGISTER,
         rules=("top_customers",),
     ),
     Analysis(
@@ -303,10 +305,12 @@ ANALYSES = (
     Analysis(
         "halves", "Revenue by half", f"register_halves({MONTHS})",
         ("period", "label", "basis", "segment", "class", "revenue", "prior_label",
-         "prior_revenue", "growth", "note", "evidence"),
+         "prior_revenue", "growth", "billed", "prior_billed", "billed_growth", "note", "evidence"),
         "sales register recognised by month under the rule, by fiscal half, against the same "
-        "half a year before; recurring is the recurring products of every class",
-        money=("revenue", "prior_revenue"), ratios=("growth",), order="period, label, segment",
+        "half a year before, then the same by invoice date (billed); recurring is the recurring "
+        "products of every class",
+        money=("revenue", "prior_revenue", "billed", "prior_billed"),
+        ratios=("growth", "billed_growth"), order="period, label, segment",
         evidence_column="evidence", rules=("revenue_timing",),
     ),
     Analysis(
@@ -318,12 +322,14 @@ ANALYSES = (
     ),
     Analysis(
         "stub_vs_prior", "Stub against the prior year", f"stub_vs_prior({MONTHS})",
-        ("stub", "stub_start", "stub_end", "prior_start", "prior_end", "segment", "stub_revenue",
-         "prior_revenue", "growth", "comparable", "months_not_covered", "note", "basis"),
+        ("stub", "stub_start", "stub_end", "prior_start", "prior_end", "segment", "stub_billed",
+         "prior_billed", "billed_growth", "stub_recast", "prior_recast", "recast_growth",
+         "comparable", "months_not_covered", "note", "basis"),
         "the stub (unaudited management accounts, never annualised) against the same months a "
-        "year before",
-        money=("stub_revenue", "prior_revenue"), ratios=("growth",), order="segment",
-        evidence="evidence_class(stub_revenue IS NOT NULL, basis, NULL)",
+        "year before: billed (by invoice date) and recast (by month under the rule)",
+        money=("stub_billed", "prior_billed", "stub_recast", "prior_recast"),
+        ratios=("billed_growth", "recast_growth"), order="segment",
+        evidence="evidence_class(stub_billed IS NOT NULL, basis, NULL)",
         rules=("revenue_timing",),
     ),
     Analysis(

@@ -312,9 +312,8 @@ def test_a_partly_paid_invoice_is_not_received(root: Path) -> None:
             "FROM customer_collections"
         ).fetchall()
     by_customer = {r[0]: r[1:] for r in rows}
-    assert by_customer["CUST-0006"] == (D(450000), D(0), D(300000), D(150000))
+    assert by_customer["CUST-0006"] == (D(450000), D(0), D(300000), D(200000))
     assert by_customer["CUST-0004"] == (D(100000), D(100000), D(0), D(0))
-    assert all(r[1] == r[2] + r[3] + r[4] for r in rows)
 
 
 def test_a_proposal_cannot_repeat_a_line_or_mix_currencies(root: Path) -> None:

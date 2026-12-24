@@ -19,7 +19,7 @@ from fin.evals.golden import KINDS, LEDGERS, NEEDS, Check
 from fin.evals.score import fin_value
 from fin.paths import company_db_path
 from tests.fdd_netdebt_fixtures import seed
-from tests.helpers import run
+from tests.helpers import fin, run
 
 D = Decimal
 
@@ -71,7 +71,7 @@ def test_defaults_come_from_the_confirmed_account_and_the_rest_is_unclassified(r
         "SELECT ledger, debt_class, class_source FROM netdebt_ledger_classes ORDER BY ledger",
     )
     assert got == [
-        ("Acme Traders", None, None),
+        ("Acme Traders", "none", "default"),
         ("Cash in hand", "cash", "default"),
         ("Gratuity Provision", None, None),
         ("HDFC Bank", "cash", "default"),
@@ -256,8 +256,8 @@ def test_only_the_user_changes_a_confirmed_class(root: Path) -> None:
     assert "-> debt_like: statutory due" in netdebt.format_class(waiting[0])
     assert netdebt.format_class({**waiting[0], "company": "acme"}).startswith("acme net debt class")
     assert [r["ledger"] for r in netdebt.unclassified(run(root), "acme")] == [
-        "Suspense",
         "TDS Payable",
+        "Suspense",
     ]
 
 
@@ -309,7 +309,7 @@ def test_show_labels_the_stub_and_the_proposed_items(root: Path) -> None:
     assert "proposed items, not applied: 1" in text
     assert "2 ledgers unclassified: net debt may be incomplete" in text
     assert "1 class proposals wait for the user (not applied" in text
-    assert "item #1 [proposed] Contingency (notes p. 12)" in text
+    assert "item #1 Contingency ₹75,000.00 [proposed]" in text
     one = netdebt.show(run(root), "acme", "FY24")
     assert [r["period"] for r in one["net_debt"]] == ["FY24"]
     assert {line["period"] for line in one["lines"]} == {"FY24"}
@@ -408,3 +408,10 @@ def test_other_bank_balances_wait_for_the_user(root: Path) -> None:
         "SELECT debt_class, class_source FROM netdebt_ledger_classes WHERE ledger = 'HDFC Bank'",
     )
     assert got == [(None, None)]
+
+
+def test_full_is_refused_with_a_proposal_file(root: Path, tmp_path: Path) -> None:
+    file = tmp_path / "classes.json"
+    file.write_text("[]", encoding="utf-8")
+
+    assert fin("netdebt", "propose", "acme", str(file), "--full").exit_code == 2

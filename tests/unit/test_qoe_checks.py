@@ -87,6 +87,17 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 "CAST(? AS DATE), ?, 'INR', ?, ?)",
                 [n, n + 1, day, f"INV-{n}", amount, amount],
             )
+            con.execute(
+                'INSERT INTO register_lines (file_id, sheet, "row", kind, customer, invoice_no, '
+                "invoice_date, amount_inr, period, run_id) VALUES (3, 'Sales', ?, 'sales', "
+                "'CUST-1', ?, CAST(? AS DATE), ?, 'FY25', 'r')",
+                [n + 1, f"INV-{n}", day, amount],
+            )
+        con.execute("INSERT INTO recon_items (recon_id, item_no, kind) VALUES (1, 9, 'left_only')")
+        con.execute(
+            "INSERT INTO recon_match_lines VALUES (1, 9, 'bank', 4, 'S', 2, 'CUST-2', "
+            "DATE '2024-05-01', 'RTGS', 'INR', 1, 1)"
+        )
     add_figures(root)
     return root
 

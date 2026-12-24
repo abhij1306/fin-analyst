@@ -11,7 +11,7 @@ WITH eng AS (
 r AS (SELECT unnest(recognised, recursive := true)),
 placed AS (
     SELECT
-        e.engagement_id, e.periods, e.stub, e.stub_end, r.segment, r.class, r.recurring, r.provisional, r.carried, r.amount,
+        e.engagement_id, e.periods, e.stub, e.stub_end, r.segment, r.class, r.recurring, r.provisional, r.carried, r.amount, r.billed,
         CAST(r.month || '-01' AS DATE) AS first_day
     FROM r CROSS JOIN eng e
 ),
@@ -38,6 +38,7 @@ sums AS (
     SELECT
         engagement_id, period, half, basis, segment, class,
         CAST(sum(amount) AS DECIMAL(38, 2)) AS revenue,
+        CAST(sum(billed) AS DECIMAL(38, 2)) AS billed,
         bool_or(provisional) AS provisional,
         carried_in(sum(amount) FILTER (WHERE carried), sum(amount)) AS carries
     FROM cut
@@ -51,7 +52,8 @@ SELECT
     CASE WHEN o.period IS NOT NULL AND c.carries
             THEN 'not comparable: ' || no_register_before(o.period_start) || ' from ' || p.period || '-H' || p.half
         WHEN f.period IS NOT NULL AND n.carries THEN 'understated: ' || no_register_before(f.period_start) END AS note,
-    evidence_class(true, c.basis, CASE WHEN c.provisional THEN 'a proposed product class' END) AS evidence
+    evidence_class(true, c.basis, CASE WHEN c.provisional THEN 'a proposed product class' END) AS evidence,
+    c.billed, p.billed AS prior_billed, growth6(to_paise(c.billed), to_paise(p.billed)) AS billed_growth
 FROM sums c
 LEFT JOIN sums p ON p.period = prior_period(c.period) AND p.half = c.half AND p.segment = c.segment AND p.class = c.class
 LEFT JOIN sums n ON c.period = prior_period(n.period) AND n.half = c.half AND n.segment = c.segment AND n.class = c.class
@@ -87,7 +89,7 @@ coverage AS (
 ),
 keyed AS (
     SELECT
-        r.segment, r.amount, r.carried,
+        r.segment, r.amount, r.billed, r.carried,
         make_date(CAST(substr(r.month, 1, 4) AS INTEGER), CAST(substr(r.month, 6, 2) AS INTEGER), 1) AS first_day
     FROM (SELECT unnest(recognised, recursive := true)) r
 ),
@@ -95,9 +97,13 @@ figures AS (
     SELECT
         k.segment,
         CAST(coalesce(sum(k.amount) FILTER (WHERE k.first_day IN (SELECT first_day FROM coverage)), 0)
-            AS DECIMAL(38, 2)) AS stub_revenue,
+            AS DECIMAL(38, 2)) AS stub_recast,
+        CAST(coalesce(sum(k.billed) FILTER (WHERE k.first_day IN (SELECT first_day FROM coverage)), 0)
+            AS DECIMAL(38, 2)) AS stub_billed,
+        CAST(coalesce(sum(k.billed) FILTER (WHERE k.first_day IN (SELECT prior_day FROM coverage)), 0)
+            AS DECIMAL(38, 2)) AS prior_billed,
         CAST(coalesce(sum(k.amount) FILTER (WHERE k.first_day IN (SELECT prior_day FROM coverage)), 0)
-            AS DECIMAL(38, 2)) AS prior_revenue,
+            AS DECIMAL(38, 2)) AS prior_recast,
         carried_in(sum(k.amount) FILTER (WHERE k.carried AND k.first_day IN (SELECT first_day FROM coverage)),
             sum(k.amount) FILTER (WHERE k.first_day IN (SELECT first_day FROM coverage))) AS carries
     FROM keyed k
@@ -119,12 +125,15 @@ SELECT
     CAST(e.stub_start - INTERVAL 12 MONTH AS DATE) AS prior_start,
     CAST(last_day(CAST(e.stub_end - INTERVAL 12 MONTH AS DATE)) AS DATE) AS prior_end,
     f.segment,
-    CASE WHEN NOT coalesce(g.stub_missing, false) THEN f.stub_revenue END AS stub_revenue,
-    CASE WHEN NOT coalesce(g.prior_missing, false) THEN f.prior_revenue END AS prior_revenue,
+    CASE WHEN NOT coalesce(g.stub_missing, false) THEN f.stub_billed END AS stub_billed,
+    CASE WHEN NOT coalesce(g.prior_missing, false) THEN f.prior_billed END AS prior_billed,
+    CASE WHEN g.missing IS NULL THEN growth6(to_paise(f.stub_billed), to_paise(f.prior_billed)) END AS billed_growth,
+    CASE WHEN NOT coalesce(g.stub_missing, false) THEN f.stub_recast END AS stub_recast,
+    CASE WHEN NOT coalesce(g.prior_missing, false) THEN f.prior_recast END AS prior_recast,
     g.missing IS NULL AND NOT (f.carries AND o.period IS NOT NULL) AS comparable,
     g.missing AS months_not_covered,
     CASE WHEN f.carries AND o.period IS NOT NULL THEN 'not comparable: ' || no_register_before(o.period_start) END AS note,
-    CASE WHEN g.missing IS NULL AND NOT (f.carries AND o.period IS NOT NULL) THEN growth6(to_paise(f.stub_revenue), to_paise(f.prior_revenue)) END AS growth,
+    CASE WHEN g.missing IS NULL AND NOT (f.carries AND o.period IS NOT NULL) THEN growth6(to_paise(f.stub_recast), to_paise(f.prior_recast)) END AS recast_growth,
     'unaudited' AS basis
 FROM eng e
 CROSS JOIN figures f

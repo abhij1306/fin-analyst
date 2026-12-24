@@ -108,16 +108,20 @@ VIEW_NOTES = {
     },
     "customer_revenue": {
         "about": (
-            "Revenue per customer and period from the sales register, ranked; segment is core, "
-            "passthrough or non_customer."
+            "Revenue per customer and period from the sales register; rank and share are over all "
+            "of the period's revenue (a non_customer has no rank), segment_share over its segment."
         ),
         "example": (
             "SELECT rank, customer, revenue, share FROM customer_revenue WHERE period = 'FY25' "
-            "AND segment = 'core' ORDER BY rank LIMIT 10"
+            "AND rank <= 10 ORDER BY rank"
         ),
     },
     "customer_concentration": {
-        "about": "The share of revenue of the top 1, 5, 10 and 20 customers per period.",
+        "about": (
+            "The share of revenue of the top 1, 5, 10 and 20 customers per period; "
+            "group_top1_share and so on with each confirmed customer group as one customer "
+            "(empty without one)."
+        ),
         "example": (
             "SELECT period, customers, top1_share, top5_share, top10_share FROM "
             "customer_concentration WHERE segment = 'core'"
@@ -125,7 +129,9 @@ VIEW_NOTES = {
     },
     "customer_collections": {
         "about": (
-            "What each customer was invoiced, paid and owes at each year end, with overdue ageing."
+            "What each customer was invoiced, paid (against invoices, and on_account_inr) and owes "
+            "at each year end, with overdue ageing; total beside the balance sheet: "
+            "receivable_provision."
         ),
         "example": (
             "SELECT customer, open_inr, overdue_over_90_inr FROM customer_collections WHERE "

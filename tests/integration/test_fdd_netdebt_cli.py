@@ -69,8 +69,8 @@ def test_classes_items_and_show(root: Path, tmp_path: Path, audit_query: Any) ->
     write = fin("sql", "acme", "--write", "--sql", "DELETE FROM netdebt_items")
 
     assert waiting.exit_code == 0, waiting.output
-    assert "'Suspense'" in waiting.stdout
-    assert "'Term Loan'" not in waiting.stdout
+    assert "Suspense: G, " in waiting.stdout
+    assert "Term Loan" not in waiting.stdout
     assert refused.exit_code == 2
     assert "E930" in refused.output
     assert proposed.exit_code == 0, proposed.output

@@ -14,7 +14,6 @@ import duckdb
 import pytest
 
 from fin.audit.logger import Run
-from fin.cli.forensic import status_lines
 from fin.config import write_default_config
 from fin.db.conn import connect
 from fin.db.schema import ensure_database
@@ -31,7 +30,7 @@ from fin.forensic.families.journal_lines import je_duplicate, je_round
 from fin.forensic.families.journal_vouchers import je_gap, je_unusual_pair
 from fin.forensic.registry import Flag, ForensicTest, Outcome
 from fin.forensic.run import _outcome, carry_findings, flag_key
-from fin.forensic.status import LINKS
+from fin.forensic.status import LINKS, summary_lines
 from fin.paths import audit_db_path, company_db_path
 from fin.playbook.rule_kinds import show
 from fin.playbook.rules import parse_value
@@ -433,15 +432,22 @@ def test_a_finding_may_not_cite_a_stale_flag(con: duckdb.DuckDBPyConnection) -> 
     assert fresh == []
 
 
-def test_status_columns_line_up() -> None:
+def test_the_tests_that_cannot_run_are_one_line_by_reason() -> None:
+    ran = {"state": "ran", "outcome": "ran", "needs": None, "flagged": 0, "over_threshold": 0}
+    cannot = {"state": "cannot_run", "outcome": "cannot_run", "needs": "vouchers for FY25"}
     rows = [
-        {"test": "je_round", "period": "FY25", "text": "ran"},
-        {"test": "bank_period_end_credit", "period": "FY26-YTD-SEP", "text": "not run"},
+        {"test": "je_round", "period": "FY25", **ran, "flagged": 3, "over_threshold": 1},
+        {"test": "je_gap", "period": "FY25", **ran},
+        {"test": "je_duplicate", "period": "FY25", **cannot},
+        {"test": "je_unusual_pair", "period": "FY25", **cannot},
+        {"test": "bank_cash", "period": "FY26-YTD-SEP", "state": "not_run", "outcome": None},
     ]
 
-    assert status_lines(rows) == [
-        "je_round                FY25          ran",
-        "bank_period_end_credit  FY26-YTD-SEP  not run",
+    assert summary_lines(rows) == [
+        "je_round: FY25 ran: 3 flagged, 1 at or above the threshold",
+        "ran, nothing flagged: je_gap (FY25)",
+        "cannot run: needs vouchers: je_duplicate, je_unusual_pair (FY25)",
+        "not run: bank_cash (FY26-YTD-SEP)",
     ]
 
 

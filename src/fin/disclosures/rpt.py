@@ -30,8 +30,8 @@ LEVEL = "related_party"
 TAX_AUDIT = " (tax audit report)"
 _ROWS = """
 SELECT d.counterparty, d.books, d.ledger, d.kind = 'tax_audit_item', sum(d.amount), min(d.file_id),
-    string_agg(DISTINCT f.file_name || ' p.' || d.page, '; '
-        ORDER BY f.file_name || ' p.' || d.page)
+    string_agg(DISTINCT f.file_name || ' ' || read_at(d.cell, d.page), '; '
+        ORDER BY f.file_name || ' ' || read_at(d.cell, d.page))
 FROM disclosures d JOIN disclosure_files f USING (file_id)
 WHERE d.engagement_id = ? AND d.period = ? AND d.books IS NOT NULL
     AND (d.kind = 'related_party_transaction' OR (d.kind = 'tax_audit_item'

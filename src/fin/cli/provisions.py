@@ -36,21 +36,42 @@ def _percent(value: Any) -> str:
     return "-" if value is None else f"{Decimal(value):.1%}"
 
 
-def format_show(data: dict[str, Any]) -> str:
-    out = ["Receivables ageing at the year end (open sales invoices, from bank_vs_invoices)"]
-    for r in data["receivables"]:
-        out.append(
-            f"  {r['period']} {r['bucket']:>8}: open {rupees(r['open_inr'])} "
-            f"({r['invoices']} invoices, {_percent(r['share'])}), provision "
-            f"{rupees(r['provision_inr'])}, coverage {_percent(r['coverage'])}"
+BASES = {
+    "customer balances": "each customer's trial balance balance, on its newest unpaid invoices",
+    "bank receipts": "invoices less bank receipts; a receipt that matches no invoice pays the "
+    "customer's oldest",
+}
+
+
+def _ageing(rows: list[dict[str, Any]]) -> list[str]:
+    out = ["Receivables at the year end, by days since invoice"]
+    for total in (r for r in rows if r["bucket"] == "total"):
+        parts = "; ".join(
+            f"{r['bucket']} {rupees(r['open_inr'])}"
+            for r in rows
+            if r["period"] == total["period"] and r is not total
         )
-        if r["bucket"] == "total" and r["not_in_bank_run_inr"]:
+        out.append(
+            f"  {total['period']}: open {rupees(total['open_inr'])} against the balance sheet's "
+            f"{rupees(total['balance_sheet_inr'])}, difference {rupees(total['difference_inr'])}: "
+            f"{parts}; provision {rupees(total['provision_inr'])}, coverage "
+            f"{_percent(total['coverage'])} (from {BASES[total['basis']]})"
+        )
+        if total["untested_inr"]:
             out.append(
-                f"    not aged: {rupees(r['not_in_bank_run_inr'])} of sales invoices are in no "
+                f"    not aged: {rupees(total['untested_inr'])} of sales invoices are in no "
                 "bank_vs_invoices run (no bank statement for their period)"
             )
-    if not data["receivables"]:
-        out.append("  none: run `fin reconcile <company> bank_vs_invoices` first")
+    if not rows:
+        out.append(
+            "  none: it needs customers' ledgers in the trial balance (`fin map ledgers`), or bank "
+            "receipts (`fin reconcile <company> bank_vs_invoices`), and the sales register"
+        )
+    return out
+
+
+def format_show(data: dict[str, Any]) -> str:
+    out = _ageing(data["receivables"])
     a = data["assumptions"]
     out.append(
         f"Gratuity ({a['label']}; wages = gross salary x {a['basic_share']} (playbook rule "

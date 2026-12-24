@@ -54,7 +54,7 @@ COLUMNS = [
 ]  # fmt: skip
 
 
-def row(kind: str, nature: str, page: int, period: str = "FY25", **fields: str) -> list[str]:
+def row(kind: str, nature: str, page: int | str, period: str = "FY25", **fields: str) -> list[str]:
     """A reading row in COLUMNS order; the fields not given are empty."""
     values = {"kind": kind, "period": period, "nature": nature, "page": str(page), **fields}
     return [values.get(column, "") for column in COLUMNS]

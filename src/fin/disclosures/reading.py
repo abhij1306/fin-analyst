@@ -5,7 +5,8 @@ A UTF-8 CSV with a header row, one row per item, columns in any order:
 - `kind` (required): one of KINDS;
 - `period` (required): the engagement period the item belongs to (FY25, or the stub);
 - `nature` (required): what it is, as read;
-- `page` (required): the page of the document it was read from, from 1;
+- `page` (required): the page of the document it was read from, from 1, or a workbook's cell
+  (`Notes!B12`), stored in `cell` with page 0;
 - `counterparty`: the party's name as printed, or a token (CUST-0001); required for the related
   party kinds; a register customer or vendor becomes its token on load;
 - `amount`: as printed (`12,00,000.00`, `(5.2)`), in `unit`; required for related party
@@ -26,6 +27,7 @@ E940 for a reading that cannot be used, naming each CSV line at fault.
 """
 
 import csv
+import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -56,6 +58,7 @@ TEXT = (
     "counterparty", "forum", "stage", "assessment_year", "relationship", "books", "ledger",
     "section", "quarter", "audit_item",
 )  # fmt: skip
+CELL = re.compile(r"[^!]+![A-Z]{1,3}[1-9][0-9]*")
 MONEY = ("amount", "demand", "paid_under_protest")
 OPTIONAL = (*TEXT, *MONEY, "unit")
 
@@ -140,9 +143,10 @@ def parse_row(number: int, raw: dict[str, str], periods: list[str]) -> dict[str,
         raise ValueError("nature is empty")
     if row["period"] not in periods:
         raise ValueError(f"period {row['period']!r} is not one of {', '.join(periods)}")
-    row["page"] = int(raw["page"])
-    if row["page"] < 1:
-        raise ValueError("page starts at 1")
+    row["cell"] = raw["page"] if CELL.fullmatch(raw["page"]) else None
+    row["page"] = int(raw["page"]) if row["cell"] is None else 0
+    if row["page"] < 1 and row["cell"] is None:
+        raise ValueError("page starts at 1 (a workbook: its cell, such as Notes!B12)")
     _check_kind(row)
     return row
 

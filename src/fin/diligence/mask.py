@@ -39,7 +39,6 @@ PREFIX = {
 ACCOUNT = "bank_account"
 GROUP = "group"
 SEPARATE = (ACCOUNT, GROUP)
-PARTY_KINDS = ("customer", "vendor")
 
 
 class Masker:
@@ -89,25 +88,15 @@ class Masker:
         return self.by_key.get(norm(value))
 
 
-PARTY_TOKENS = """
-WITH loaded AS (SELECT file_id FROM source_files WHERE status = 'loaded')
-SELECT match_key, token FROM mask_values
-WHERE list_contains(?, kind) OR (kind <> 'bank_account' AND token IN (
-    SELECT customer FROM register_lines WHERE file_id IN (FROM loaded)
-    UNION SELECT vendor FROM register_lines WHERE file_id IN (FROM loaded)
-    UNION SELECT customer FROM orderbook_lines WHERE file_id IN (FROM loaded)
-    UNION SELECT vendor FROM gstr2b_lines WHERE file_id IN (FROM loaded)))
-ORDER BY token, match_key
-"""
-
-
 def party_tokens(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
-    """(match key, token) of every party (PARTY_TOKENS), read once per state of the database
+    """(match key, token) of every party (view party_names), read once per state of the database
     (`remembered`)."""
     return remembered(
         con,
         ("party tokens",),
-        lambda: [tuple(row) for row in con.execute(PARTY_TOKENS, [list(PARTY_KINDS)]).fetchall()],
+        lambda: con.execute(
+            "SELECT match_key, token FROM party_names ORDER BY token, match_key"
+        ).fetchall(),
     )
 
 

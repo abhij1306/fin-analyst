@@ -250,15 +250,18 @@ def receivables_table(data: dict[str, Any], unit: Display) -> str:
         [
             r["period"], r["bucket"], _m(r["open_inr"], unit), str(r["invoices"]),
             _ratio(r["share"]), _m(r["provision_inr"], unit), _ratio(r["coverage"]),
-            _m(r["not_in_bank_run_inr"], unit),
+            _m(r["balance_sheet_inr"], unit), _m(r["difference_inr"], unit), r["basis"],
+            _m(r["untested_inr"], unit),
         ]
         for r in data["provisions"]["receivables"]
     ]  # fmt: skip
     return table(
         ["Year end", "Age (days)", "Open", "Invoices", "Share", "Doubtful debts provision",
-         "Coverage of this and older", "Invoices in no bank run (not aged)"],
+         "Coverage of this and older", "Balance sheet", "Difference", "From",
+         "Invoices in no bank run (not aged)"],
         rows,
-        "Not loaded: no bank receipts matched to invoices (`fin reconcile <co> bank_vs_invoices`).",
+        "Not loaded: no customer ledgers in the trial balance and no bank receipts matched to "
+        "invoices.",
     )  # fmt: skip
 
 
@@ -360,7 +363,7 @@ def _schedule(found: list[dict[str, Any]], unit: Display, empty: str) -> str:
             _word(r["kind"]), r["period"], r["counterparty"] or "", r["nature"],
             _m(r["amount"], unit) if r["amount"] is not None else "",
             " ".join(x for x in (r["forum"], r["stage"]) if x),
-            f"{r['file_name']} p. {r['page']}",
+            f"{r['file_name']} {r['read_at']}",
         ]
         for r in rows
     ]  # fmt: skip

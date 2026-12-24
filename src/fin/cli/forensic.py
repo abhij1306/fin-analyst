@@ -13,6 +13,7 @@ from fin.audit.logger import Run, execute
 from fin.cli.core import app
 from fin.diligence.cli_options import CompanyArg, JsonOption, period_option
 from fin.diligence.engagement import rupees
+from fin.forensic.status import summary_lines
 from fin.output.as_json import print_json
 from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
@@ -59,20 +60,9 @@ def forensic_status(company: CompanyArg, json_output: JsonOption = False) -> Non
         if json_output:
             print_json(rows)
             return
-        for line in status_lines(rows):
-            typer.echo(line)
+        typer.echo("\n".join(summary_lines(rows)))
 
     execute("forensic status", {"company": company, "json": json_output}, body)
-
-
-def status_lines(rows: list[dict]) -> list[str]:  # type: ignore[type-arg]
-    """One line per test and period, the columns as wide as the longest test and period."""
-    test_width = max((len(row["test"]) for row in rows), default=0)
-    period_width = max((len(row["period"]) for row in rows), default=0)
-    return [
-        f"{row['test']:<{test_width}}  {row['period']:<{period_width}}  {row['text']}"
-        for row in rows
-    ]
 
 
 def flag_line(row: dict) -> str:  # type: ignore[type-arg]

@@ -351,12 +351,16 @@ def test_groups_are_masked_and_count_only_once_confirmed(root: Path) -> None:
     stored = query(root, "SELECT kind, real_value FROM mask_values WHERE token = 'GROUP-0001'")
     assert stored == [{"kind": "group", "real_value": GROUP_NAME}]
     assert fy25_core(root, "group_concentration")["customers"] == 4
+    assert fy25_core(root, "customer_concentration")["group_top1_share"] is None
 
     ids = [r["group_link_id"] for r in rows]
     customer_groups.decide(run(root), "acme", ids, "confirmed", actor=USER)
     grouped = fy25_core(root, "group_concentration")
     assert (grouped["customers"], grouped["top1_revenue"]) == (3, D("450000.00"))
     assert grouped["top1_share"] == D("0.391304")
+    alone = fy25_core(root, "customer_concentration")
+    assert alone["group_top1_share"] == D("0.391304")
+    assert alone["top1_revenue"] == D("400000.00")
     assert fy25_core(root, "customer_concentration")["customers"] == 4
 
 

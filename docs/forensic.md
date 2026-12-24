@@ -86,10 +86,10 @@ them.
 - `fin forensic run` (E991 for an unknown test or a period not in the engagement). Each test and period is stored in
   its own transaction, so a test that fails keeps the runs stored before it. The run log has one line per test and
   period (outcome, counts, population), with no ledger or party name.
-- `fin forensic status`: each test per period, ran (flags, how many at or above the threshold), stale (with the last
-  outcome), too few entries, cannot run or not run. `fin forensic flags`: the latest runs' flags, largest first (a gap
+- `fin forensic status`: one line per test that ran (per period: flags, how many at or above the threshold, stale, too
+  few entries), and the tests that cannot run or have not run grouped by reason; `--json` has each test and period. `fin forensic flags`: the latest runs' flags, largest first (a gap
   last), each with its source (an account number in a file name shown as its token), whether its run is stale and its
-  query. The status columns are as wide as the longest test and period.
+  query.
 - **Settings**: the thresholds and the user's inputs (approval limits, holidays, weekend days, journal types,
   sensitive accounts, `gap_days`, `flow_days`, `cash_words`) are playbook rules ([product.md](product.md)): the
   company's engagement's entry, else the entry for every company, else fin's default. `fin playbook list` shows each

@@ -2,8 +2,9 @@
 
 Each trial balance ledger has a net debt class: cash, debt, debt_like or none. fin defaults it from
 the ledger's confirmed account (`netdebt_default_accounts` in db/schema/fdd_netdebt.sql: borrowings
-and lease liabilities are debt, cash and bank balances cash, a profit and loss account none) and
-leaves the rest unclassified: other bank balances, and a cash and bank ledger whose own or group
+and lease liabilities are debt, cash and bank balances cash; trade receivables and payables,
+stock, fixed assets, equity and profit and loss accounts none) and leaves the rest unclassified:
+other bank balances, other assets and liabilities, and a cash ledger whose own or group
 name says it is not free cash (`names_restricted_cash`: a deposit, margin, lien, escrow, earmarked,
 unpaid dividend), wait for the user. Claude proposes a class for a ledger with a reason
 (`propose`); the user confirms or rejects it (`decide`, `fin review confirm|reject <co> <ids>
@@ -15,6 +16,7 @@ Debt-like items not in a ledger are `fin.diligence.netdebt_items`. `collect` rea
 `net_debt_lines`. Nothing changes company data.
 """
 
+from itertools import groupby
 from typing import Any
 
 import duckdb
@@ -27,6 +29,8 @@ from fin.diligence.bank_mask import as_filed
 from fin.diligence.engagement import company_database, refuse_if_closed, rupees
 
 CLASSES = ("cash", "debt", "debt_like", "none")
+NAMED = 8
+"""Ledgers of one class `fin netdebt show` names, the largest first."""
 
 
 def _check(number: int, proposal: Any, ledgers: set[str], confirmed: set[str]) -> None:
@@ -146,14 +150,44 @@ def list_classes(run: Run, company: str, open_only: bool = False) -> list[dict[s
         return _classes(con, open_only)
 
 
+_BALANCES = """
+SELECT c.*, t.balance FROM netdebt_ledger_classes c LEFT JOIN (
+    SELECT ledger, sum(closing_debit - closing_credit) AS balance FROM trial_balance_current
+    WHERE file_id = (SELECT arg_max(file_id, period_end) FROM source_files
+        WHERE kind = 'trial_balance' AND file_id IN (SELECT file_id FROM trial_balance_current))
+    GROUP BY ledger) t USING (ledger)
+"""
+"""Every ledger's class with its balance (debit less credit) in the last trial balance."""
+
+
 def unclassified(run: Run, company: str) -> list[dict[str, Any]]:
     """The latest engagement's trial balance ledgers with no class, for Claude to propose."""
     with company_database(run, company) as con:
         return fetch_dicts(
             con,
-            "SELECT ledger, group_name, account, proposal_id, proposed_class "
-            "FROM netdebt_ledger_classes WHERE debt_class IS NULL ORDER BY ledger",
+            "SELECT ledger, group_name, account, balance, proposal_id, proposed_class "
+            f"FROM ({_BALANCES}) WHERE debt_class IS NULL ORDER BY account, ledger",
         )
+
+
+def classified(run: Run, company: str) -> list[dict[str, Any]]:
+    """The ledgers with a class, counted and added up by class and account."""
+    with company_database(run, company) as con:
+        return fetch_dicts(
+            con,
+            "SELECT debt_class, coalesce(account, group_name) AS account, count(*) AS ledgers, "
+            f"sum(balance) AS balance FROM ({_BALANCES}) WHERE debt_class IS NOT NULL "
+            "AND coalesce(statement, '') <> 'profit_and_loss' GROUP BY ALL ORDER BY ALL",
+        )
+
+
+def format_groups(rows: list[dict[str, Any]]) -> list[str]:
+    """One line per class: its accounts with how many ledgers and their total."""
+    by_class: dict[str, list[str]] = {}
+    for r in rows:
+        text = f"{r['account']} {r['ledgers']} ({rupees(r['balance'])})"
+        by_class.setdefault(r["debt_class"], []).append(text)
+    return [f"  {name}: {', '.join(texts)}" for name, texts in by_class.items()]
 
 
 def collect(con: duckdb.DuckDBPyConnection, period: str | None = None) -> dict[str, Any]:
@@ -171,6 +205,13 @@ def collect(con: duckdb.DuckDBPyConnection, period: str | None = None) -> dict[s
             con,
             f"SELECT * FROM net_debt_lines {where} ORDER BY period, line_kind, debt_class, "
             "ledger, item_id",
+            args,
+        ),
+        "metric": fetch_dicts(
+            con,
+            "SELECT period, scope, CAST(value AS DECIMAL(38, 2)) AS value FROM metrics "
+            "WHERE metric = 'net_debt' "
+            f"{'AND period = ?' if period else ''} ORDER BY period, scope DESC",
             args,
         ),
     }
@@ -206,18 +247,36 @@ def format_class(row: dict[str, Any]) -> str:
 
 
 def format_show(data: dict[str, Any]) -> str:
+    """The summary of every period end, then the ledgers and items of the last one with any."""
     out = ["Net debt at each period end (trial balance ledgers by class, and debt-like items)"]
+    metric = {r["period"]: r["value"] for r in reversed(data["metric"])}
     for r in data["net_debt"]:
         out.extend(_period_lines(r))
-    for line in data["lines"]:
-        what = line["ledger"] if line["line_kind"] == "ledger" else f"item #{line['item_id']}"
-        note = line["class_source"] or line["status"]
-        desc = f" {line['description']}" if line["description"] else ""
-        out.append(
-            f"    {line['period']} {line['debt_class']:>9} {rupees(line['amount'])} {what} "
-            f"[{note}]{desc} ({line['source']})"
-        )
+        if metric.get(r["period"]) is not None:
+            out.append(
+                f"    balance sheet borrowings less cash (metric net_debt), without the classes "
+                f"above: {rupees(metric[r['period']])}"
+            )
+    if not data["lines"]:
+        return "\n".join(out)
+    dated = {r["period"]: str(r["period_end"]) for r in data["net_debt"]}
+    last = max({line["period"] for line in data["lines"]}, key=lambda p: dated.get(p, ""))
+    lines = sorted(
+        (line for line in data["lines"] if line["period"] == last),
+        key=lambda line: (line["debt_class"], -abs(line["amount"])),
+    )
+    out.append(f"  {last} by ledger (another period: `--period`; every row: view net_debt_lines):")
+    for name, group in groupby(lines, key=lambda line: line["debt_class"]):
+        rows = list(group)
+        more = f"; {len(rows) - NAMED} smaller" if len(rows) > NAMED else ""
+        out.append(f"    {name}: {'; '.join(map(_named, rows[:NAMED]))}{more}")
     return "\n".join(out)
+
+
+def _named(line: dict[str, Any]) -> str:
+    what = line["ledger"] or f"item #{line['item_id']} {line['description']}"
+    note = line["class_source"] or line["status"]
+    return f"{what} {rupees(line['amount'])}{'' if note == 'default' else f' [{note}]'}"
 
 
 def _period_lines(r: dict[str, Any]) -> list[str]:

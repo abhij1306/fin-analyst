@@ -240,6 +240,26 @@ def test_a_goods_company_gets_no_run_rate_no_recast_and_plain_growth(tmp_path: P
     assert [x["ok"] for x in g3["checklist"]] == [True, True, True]
 
 
+def test_a_recurring_credit_note_changes_the_price_not_the_volume(tmp_path: Path) -> None:
+    root = company(
+        tmp_path / "data",
+        [
+            ("A", PLAN, date(2024, 4, 1), 1200000, 10, year_of(date(2024, 4, 1)), None),
+            ("A", PLAN, date(2025, 4, 1), 1200000, 10, year_of(date(2025, 4, 1)), None),
+            ("A", PLAN, date(2025, 4, 2), -120000, 10, year_of(date(2025, 4, 1)), None),
+        ],
+        periods="FY25,FY26",
+    )
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE register_lines SET order_type = 'Credit note' WHERE amount_inr < 0")
+
+    [bridge] = [
+        r for r in query(root, "SELECT * FROM retention_bridge()") if r["basis"] == "run_rate"
+    ]
+
+    assert (bridge["contraction_volume"], bridge["contraction_price"]) == (D(0), D(120000))
+
+
 def test_net_credits_tie_the_bridge_to_core_revenue(tmp_path: Path) -> None:
     root = company(
         tmp_path / "data",

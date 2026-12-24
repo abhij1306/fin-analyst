@@ -170,8 +170,10 @@ def _of_engagement(e: Data, u: Display) -> list[Section]:
         t.nwc_excluded_table(e),
     )
     collections = _join(
-        "Receipts in the bank statements matched to sales invoices; open invoices aged at the "
-        "period's last day.",
+        "Invoiced and received are before GST; on account is what customers paid that matches no "
+        "invoice. Open, with GST, is each customer's trial balance balance on its newest unpaid "
+        "invoices, or, with no customer ledgers, the invoices less bank receipts, the oldest "
+        "first.",
         t.collections_table(e, u),
         t.collections_customers_table(e, u) if e["collections_by_customer"] else "",
         _sub("Ageing and the doubtful debts provision", f.receivables_table(e, u)),

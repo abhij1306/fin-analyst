@@ -14,13 +14,18 @@ Answer with `fin`: $ARGUMENTS
    | Statement lines (revenue, employee cost, borrowings) | `current_facts` (account, period, scope, value); accounts: `fin map accounts --statement <s>` |
    | Margins, growth, returns, days, cover, net debt/EBITDA | `metrics` (metric, period, scope, value, note); names: `metric_definitions` |
    | One ledger or a group (rent, freight, legal) | `trial_balance_current`; postings: `ledger_entries_current` |
-   | Top customers, concentration, retention | `customer_revenue`, `customer_concentration`, `retention_by_basis` |
+   | Top customers, concentration, retention | `customer_revenue` (`share` of all revenue), `customer_concentration` (`group_top1_share` counts a confirmed group as one: name both), `retention_by_basis` |
    | Products; recurring share | `product_revenue`, `revenue_by_class` |
    | Monthly sales, a spike | `sales_lines`, by month of `invoice_date` |
    | Vendors, purchases | `register_lines_current` where kind = 'purchase' |
-   | The part year now running (`fin status` names its period, such as `FY26-YTD-SEP`) | `stub_figures` (unaudited; never annualise): `current_facts` and `metrics` do not have it |
-   | Net debt, working capital | `net_debt`, `nwc_year_end` |
-   | Overdue receivables, ageing | `customer_collections` |
+   | A vendor dearer than others for the same items | `vendor_prices` (also shows a vendor not disclosed as related); by item: `related_party_pricing` |
+   | Vendor payments held over the year end | `payments_after_year_end` (15 days each side) |
+   | GST credit not in GSTR-2B | `gst_credit_by_supplier` |
+   | Old stock | `stock_age` (`value_from_before`: held since before the period, first in first out) |
+   | The part year now running (`fin status` names its period, such as `FY26-YTD-SEP`) | `stub_figures` (unaudited; never annualise): `current_facts` and `metrics` do not have it; growth, billed and recast: `fin analytics <company> stub_vs_prior` |
+   | Net debt, working capital | `net_debt` (with debt-like items; the metric `net_debt` has none), `nwc_year_end` |
+   | Average and peak bank borrowing in the year | `bank_borrowings` (check `covered_from`, `covered_to`) |
+   | Overdue receivables, ageing | `receivable_provision` (with the balance sheet and the difference); by customer `customer_collections`; by invoice `receivable_open_lines` |
    | Headcount, top pay | `headcount`, `top_earners` |
    | Adjusted EBITDA | `adjusted_ebitda`, `ebitda_bridge` |
    | Related parties | `related_party_transactions`; empty may mean no disclosures loaded: say so |

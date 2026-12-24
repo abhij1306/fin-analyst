@@ -87,6 +87,17 @@ def test_the_reading_loads_in_rupees_with_register_names_as_tokens(
     assert len(loaded(root, tmp_path)) == len(ROWS)
 
 
+def test_an_item_read_from_a_workbook_names_its_cell(root: Path, tmp_path: Path) -> None:
+    book = tmp_path / "notes.xlsx"
+    book.write_bytes(b"synthetic workbook")
+    item = row("commitment", "Capital orders", "Notes!B12", amount="5", unit="lakh")
+
+    [read] = load.load(run(root), "acme", book, write_reading(tmp_path / "cells.csv", [item]))
+
+    assert read["read_at"] == "Notes!B12"
+    assert "Notes!B12" in load.format_schedules([read])
+
+
 def test_a_bad_reading_is_refused_whole(root: Path, tmp_path: Path) -> None:
     bad = [
         row("guarantee", "x", 1, period="FY23"),
