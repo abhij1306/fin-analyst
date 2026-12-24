@@ -54,7 +54,6 @@ class Walk:
         ]
         parts = (__version__, self.config.pdf_parser, *names, *map(str, self.cal.defined))
         self.tried = hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
-        # A deleted content's own row comes first, so the row of a file that has it gives the kind.
         rows = sorted(self.known.values(), key=lambda f: f.reason != "deleted")
         self.kinds = {f.sha256: f for f in rows if f.sha256}
 
