@@ -10,7 +10,6 @@ from fin.cli.core import app
 @pytest.mark.parametrize(
     ("args", "text"),
     [
-        (["dataroom", "approve", "--help"], "(their [id]s)"),
         (["statements", "--help"], "config.toml [display]"),
         (["map", "accounts", "--help"], "marked [added]"),
     ],

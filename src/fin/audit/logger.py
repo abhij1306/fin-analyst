@@ -304,10 +304,10 @@ class Run:
 
     def finish(self, exit_code: int) -> int:
         """Tidy the run's backups (`fin.backup.tidy`) and write the JSONL file out, then append the
-        end row with the exit code that results and
-        write every record to the JSONL file and the audit database (one transaction), and print the
-        summary. Returns the final exit code. When writing the end row fails,
-        the code rises after the row was made: both codes are printed."""
+        end row with the exit code that results and write every record to the JSONL file and the
+        audit database (one transaction), and print the summary (the run_id alone when the run
+        loaded, skipped and held nothing). Returns the final exit code. When writing the end row
+        fails, the code rises after the row was made: both codes are printed."""
         try:
             tidy(self.root, self.run_id)
         except OSError as exc:
@@ -334,11 +334,12 @@ class Run:
         by_code = ", ".join(f"{code} x{n}" if n > 1 else code for code, n in sorted(codes.items()))
         failed = f"{self.failed} ({by_code})" if by_code else str(self.failed)
         if not self.as_json:
-            typer.echo(
+            counts = (self.loaded, self.skipped, self.failed, self.pending_review, self.held)
+            summary = (
                 f"summary: loaded {self.loaded}, skipped {self.skipped}, failed {failed}, "
-                f"pending review {self.pending_review}, held {self.held}, run_id {self.run_id}",
-                err=True,
+                f"pending review {self.pending_review}, held {self.held}, "
             )
+            typer.echo((summary if any(counts) else "") + f"run_id {self.run_id}", err=True)
         return exit_code
 
     def values(self) -> dict[str, Any]:

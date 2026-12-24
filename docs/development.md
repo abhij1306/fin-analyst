@@ -87,7 +87,7 @@ package with the registries a change must update. Each module's docstring says w
   its name in the `recon_runs` CHECK, and its golden kind (`evals/golden.py` `RECON_KINDS`).
 - `forensic/` ([forensic.md](forensic.md)): `registry.py`, `run.py` and `families/`. See "Add a
   forensic test". `fdd/` ([fdd.md](fdd.md)): GST, GSTR-2B, tax ledgers, FDD findings, quality of earnings checks.
-  Also `dataroom/`, `reference/`, `rebuilt/`, `discrepancies/`, `disclosures/`, `sampling/`.
+  Also `intake/`, `reference/`, `rebuilt/`, `discrepancies/`, `disclosures/`, `sampling/`.
 - `evals/`: the golden set, scoring and the bundle, one module of golden kinds per area.
 - Top level also: `config.py` (machine setup only: a method choice is a playbook rule); `backup.py` (the copy of a
   file before fin changes it, and which copies stay); `restore.py`; `paths.py` (`inside` refuses a path outside its root, E013; `atomic_write`; a test
@@ -100,7 +100,7 @@ package with the registries a change must update. Each module's docstring says w
 
 ## Write a column profile draft
 
-For Claude, when `fin ingest <co> <file> --kind <kind>` (or a data-room row) stops at E807: the message lists the
+For Claude, when `fin ingest <co> <file> --kind <kind>` stops at E807: the message lists the
 title and header lines it found. There is no repo step: the draft is proposed through fin and the user confirms it
 ([product.md](product.md#column-profiles)).
 
@@ -126,9 +126,8 @@ title and header lines it found. There is no repo step: the draft is proposed th
 3. Run `fin profile propose <co> <file> --kind <kind> --from <name>.toml`. Read the preview: every header that holds
    a field must go to it, and a check that does not tie usually means a swapped or wrong column; fix the draft and
    propose it again under a new name. Show the preview to the user, who confirms (`fin profile confirm <name>`) or
-   rejects it. Then load the file again (`fin ingest <co> <file> --kind <kind>`); for a data-room row, propose its
-   kind with the profile (`fin dataroom propose <co> <id> --kind <kind> --profile <name> --reason ...`) for the user to
-   approve, and `fin dataroom load` loads it with the plan.
+   rejects it. Then run `fin ingest <co>` again: the folder's
+   files that profile reads load.
 
 Keep it to what the profile can state: no layout special cases in code. A layout every client's system prints can
 still ship in `templates/profiles/` with a test on a synthetic file (`tests/tally_fixtures.py` shows how).
@@ -402,7 +401,7 @@ files are the full definition ([Schema](#schema)).
   `fdd_finding_flags`, `data_requests`.
   Forensic: `forensic_runs`, `forensic_flags`, `forensic_flag_queries`. Reference: `reference_files`,
   `reference_lines`, `reference_values`. Also `findings`, `checks_not_run`, `stated_figures`, `fact_corrections`,
-  `verify_runs`, `verify_lines`, `dataroom_files`, `company_profile`.
+  `verify_runs`, `verify_lines`, `intake_files`, `intake_folders`, `company_profile`.
 
 **Shared**: `dictionary.accounts` (account, statement, parent, sign, description, unit: `rupees` or
 `rupees_per_share`; seeded from Schedule III), `dictionary.label_map` (normalised label, statement, section, account,

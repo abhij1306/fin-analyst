@@ -24,7 +24,6 @@ DECISIONS: tuple[tuple[str, ...], ...] = (
     ("netdebt", "item", "reject"),
     ("reference", "confirm"),
     ("reference", "reject"),
-    ("dataroom", "approve"),
     ("playbook", "confirm"),
     ("playbook", "reject"),
     ("playbook", "withdraw"),

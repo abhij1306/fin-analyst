@@ -10,11 +10,11 @@ import pytest
 
 from fin.audit.errors import DuplicateFile, ReconCannotRun
 from fin.config import Display
-from fin.dataroom.load import waiting
-from fin.dataroom.scan import plan_of
 from fin.db.conn import connect
 from fin.diligence import engagement, gates
 from fin.diligence.loading import refuse_duplicate
+from fin.intake.load import to_load
+from fin.intake.store import File, loads
 from fin.paths import company_db_path
 from fin.reconcile import run_all
 from fin.report.make import make
@@ -137,27 +137,16 @@ def test_the_same_file_loads_again_in_a_new_engagement_but_not_twice_in_one(root
             refuse_duplicate(con, {"engagement_id": 1}, "b.xlsx", "sha-b")
 
 
-def test_a_data_room_source_file_of_a_closed_engagement_waits_to_load_into_the_new_one(
-    root: Path,
-) -> None:
-    """DI-8 on the Files screen: the data-room row loaded into engagement #1 is planned again once
-    engagement #2 is open, so the next load puts it into #2; while #1 is open it stays loaded."""
+def test_a_source_file_of_a_closed_engagement_loads_into_the_new_one(root: Path) -> None:
+    """DI-8: a file loaded into engagement #1 is loaded into #2 by the next run over its folder;
+    while #1 is the only one it stays loaded."""
     add_source_file(root, 1, "sha-b")
-    execute(
-        root,
-        "INSERT INTO dataroom_files (sha256, folder, path, location, kind, duplicates, approved, "
-        "status, run_id, scanned_at) VALUES ('sha-b', 'room', 'b.xlsx', 'b.xlsx', 'bank', [], "
-        "true, 'loaded', 'r', now())",
-    )
+    file = File("b.xlsx", "b.xlsx", 1, 1, "sha-b", "bank", None, None, None, "t")
 
-    def plan() -> tuple[str, str | None, list[str]]:
+    def todo() -> list[str]:
         with connect(company_db_path(root, "acme")) as con:
-            [row] = plan_of(con)
-        return row.status, row.loaded_as, [r.path for r in waiting([row])]
+            return [f.name for f in to_load([file], loads(con))]
 
-    status, loaded_as, todo = plan()
-    assert (status, todo) == ("loaded", [])
-    assert loaded_as is not None
-    assert loaded_as.startswith("source file_id")
+    assert todo() == []
     second_engagement(root)
-    assert plan() == ("planned", None, ["b.xlsx"])
+    assert todo() == ["b.xlsx"]

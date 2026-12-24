@@ -26,6 +26,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, overlap
 from fin.diligence.loading import release
 from fin.findings import set_status
+from fin.intake.store import forget
 from fin.paths import company_db_path
 from fin.removal import back_up, existing, remove_files, unused
 
@@ -49,7 +50,7 @@ DERIVED = {
     "recon_match_lines": "reconciliation lines (`fin reconcile`)",
     "sample_lines": "sample lines (`fin sample`)",
 }
-OWN_FILE_IDS = ("dataroom_files", "disclosure_files", "disclosures", "operating_figures",
+OWN_FILE_IDS = ("disclosure_files", "disclosures", "operating_figures",
                 "operating_files", "table_files", "table_sheets")  # fmt: skip
 
 
@@ -104,13 +105,7 @@ def _delete_rows(
     ).fetchall()
     set_status(run, company, con, [i for (i,) in reopened], "open")
     counts["findings_reopened"] = len(reopened)
-    counts["dataroom_files"] = len(
-        con.execute(
-            "UPDATE dataroom_files SET status = 'planned', approved = false, outcome = NULL, "
-            "load_run_id = NULL WHERE sha256 = ? AND status = 'loaded' RETURNING 1",
-            [file["sha256"]],
-        ).fetchall()
-    )
+    forget(con, file["sha256"])
     waiting = con.execute(
         "SELECT DISTINCT s.file_id FROM source_files s JOIN findings f USING (file_id) "
         "WHERE s.status = 'held' AND s.engagement_id = ? AND f.check_name = ? "

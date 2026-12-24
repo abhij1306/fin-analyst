@@ -1,4 +1,4 @@
-"""Unpack a data room's .zip archive into its own new folder (SPEC-13), or refuse it.
+"""Unpack a .zip archive into its own new folder, or refuse it.
 
 Every entry is checked before anything is written. The archive is refused, and nothing is unpacked,
 when an entry's path is absolute, names a drive or climbs out with "..", an entry is a link, an
@@ -7,7 +7,7 @@ archive_limit_mb`, shared by an archive and the archives inside it, so an archiv
 multiply it). Entries are written into a staging folder with a unique name, each checked again after
 resolving the path against the folder, and counted as they are written (a size in the archive's
 index can lie); the staging folder becomes the archive's folder in one rename, so a folder that
-exists was unpacked whole by an earlier scan and is used as it is.
+exists was unpacked whole by an earlier run and is used as it is.
 """
 
 import re
@@ -46,7 +46,7 @@ class _Refused(Exception):
 
 def unpack(archive: Path, target: Path, budget: Budget) -> str | None:
     """Unpack `archive` into `target` within `budget`, taking what it used from it. None when
-    unpacked (or unpacked by an earlier scan); else the key of REASONS it was refused for, with
+    unpacked (or unpacked by an earlier run); else the key of REASONS it was refused for, with
     nothing left behind. E003 when the data folder cannot be written."""
     if target.is_dir():
         return None

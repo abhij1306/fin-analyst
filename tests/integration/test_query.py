@@ -17,6 +17,7 @@ from typer.testing import CliRunner
 
 from fin.db.conn import connect
 from fin.paths import audit_db_path, company_db_path
+from fin.query.run import result_hash
 from tests.helpers import fin
 
 runner = CliRunner()
@@ -203,12 +204,12 @@ def test_question_answers_from_the_key_with_an_evidence_page(
         total = expected["lt_borrowings"] + expected["st_borrowings"]
         assert Decimal(answer["rows"][0]["total_borrowings"]) == total
 
-    [(row_count, result_hash, mode)] = audit_rows(
+    [(row_count, hashed, mode)] = audit_rows(
         ingested,
         "SELECT row_count, result_hash, mode FROM queries WHERE query_id = ?",
         [answer["query_id"]],
     )
-    assert (row_count, result_hash, mode) == (len(accounts), answer["result_hash"], "read")
+    assert (row_count, hashed, mode) == (len(accounts), result_hash(answer["rows"]), "read")
 
     page_path = ingested / "evidence" / f"{answer['query_id']}.html"
     assert answer["evidence_path"] == f"evidence/{answer['query_id']}.html"
@@ -337,7 +338,7 @@ def test_sql_write_changes_data_with_backup_and_audit_row(kestrel: Path) -> None
         "DELETE FROM documents",
         "UPDATE reference_lines SET status = 'confirmed'",
         "UPDATE findings SET status = 'accepted'",
-        "UPDATE dataroom_files SET approved = true",
+        "UPDATE intake_files SET removed = true",
     ],
 )
 def test_sql_write_refuses_the_figure_tables_and_documents(kestrel: Path, sql: str) -> None:

@@ -161,11 +161,6 @@ def ended_with_failures(run_id: str, exit_code: int) -> str:
     return f"done, but run {run_id} ended with exit {exit_code}: see the messages above"
 
 
-def nothing_approved_to_load() -> str:
-    said = "nothing approved is waiting to load"
-    return f"{said} (fin dataroom plan)"
-
-
 def listed(said: str, company: str, what: str) -> str:
     """A refusal naming an id that is not one of the company's: where the valid ones are listed.
     `what` is 'queries', 'adjustments', 'findings' or 'fdd findings'."""
@@ -243,11 +238,6 @@ def approve_g2_then_run(said: str, company: str) -> str:
 
 def finding_not_open(said: str) -> str:
     return f"{said}. Open findings: `fin findings list`"
-
-
-def no_dataroom_plan(company: str) -> str:
-    said = f"{company} has no data-room plan"
-    return f"{said}; run `uv run fin dataroom scan {company} <folder>`"
 
 
 def check_failed(said: str, company: str) -> str:

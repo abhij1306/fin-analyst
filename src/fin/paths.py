@@ -85,7 +85,7 @@ def view_dir(root: Path, company: str) -> Path:
 
 
 def dataroom_dir(root: Path, company: str) -> Path:
-    """Where `fin dataroom scan` unpacks a company's archives, one folder each. Made on use."""
+    """Where `fin ingest` unpacks a company's archives, one folder each. Made on use."""
     return root / "dataroom" / company
 
 

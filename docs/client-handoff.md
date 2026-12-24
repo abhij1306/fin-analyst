@@ -22,9 +22,9 @@ folder as a test folder and send the bundle (step 6) before the session ends.
 
 ## 2. Load the documents
 
-Put each company's files in `~/FinAnalysis/inbox/<company>/` and run
-`/ingest <company>`; diligence sources (Tally exports, registers, bank, payroll, GST, orderbook) go through
-`/diligence <company>`; a data room: `fin dataroom scan|plan|approve|load`. `uv run fin status <company>` says what
+Sync the company's Google Drive folder to the computer (Google Drive for desktop, "Available offline") and run
+`/ingest <company> <folder>`; later `/ingest <company>` picks up what is new. Google Docs and Sheets are links there, not
+files: download them as Excel. Reading files through the Drive connector or in chat uses many times the tokens. `uv run fin status <company>` says what
 is loaded and what waits for the client. Then publish the company's deal page and keep it current (`CLAUDE.md`,
 "The deal page").
 

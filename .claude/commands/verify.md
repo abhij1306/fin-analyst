@@ -18,7 +18,7 @@ Claude is trusted is the user's decision.
    the pages as images (needs poppler; `uv run fin doctor` warns when it is missing). Excel: read the cells.
 3. Write the reading at `review/<company>/<file stem>.verify-<n>.csv` in the data folder (never in the repo), in the
    reading format (header `statement,scope,period_end,period_months,unit,section,label,value_as_printed,source`;
-   the format is described in `/ingest` under "Claude reading" and in `src/fin/extract/reading.py`):
+   the format is described in [claude-reading.md](../../docs/claude-reading.md) and in `src/fin/extract/reading.py`):
    - one row per figure, every line of the statement (totals included) and every period column on the page;
    - figures exactly as printed, digit for digit, brackets for negatives, `-` for nil, the unit line as printed;
    - `source` is the page number of the original document, or `Sheet!B7`;

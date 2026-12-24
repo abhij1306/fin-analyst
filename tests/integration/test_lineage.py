@@ -20,12 +20,14 @@ runner = CliRunner()
 @pytest.fixture
 def root(init_root: Path, tmp_path: Path) -> Path:
     """acme: one annual report whose trade payables are printed on two lines (5.00 + 10.00 lakh in
-    FY25), with basic EPS 12.34; ingested with `fin ingest-batch` next to a file that fails."""
-    folder = tmp_path / "batch" / "acme"
-    folder.mkdir(parents=True)
+    FY25), with basic EPS 12.34; loaded by `fin ingest` next to a file that fails."""
+    folder = tmp_path / "acme"
+    folder.mkdir()
     write_pdf(folder / "acme_ar25.pdf", BALANCE_SHEET, PROFIT_AND_LOSS, width=WIDTH)
     (folder / "broken.pdf").write_bytes(b"not a pdf")
-    result = fin("ingest-batch", str(tmp_path / "batch"))
+    result = fin("ingest", "acme", str(folder / "broken.pdf"))
+    assert result.exit_code == 1, result.output
+    result = fin("ingest", "acme", str(folder / "acme_ar25.pdf"))
     assert "acme/acme_ar25.pdf: loaded as doc_id 1" in result.stdout, result.output
     return init_root
 
@@ -100,15 +102,17 @@ def test_a_per_share_fact_is_traced_in_rupees_per_share(root: Path) -> None:
     ) in result.stdout
 
 
-def test_batch_ingest_stays_in_the_history_after_delete(root: Path) -> None:
+def test_an_ingest_stays_in_the_history_after_delete(root: Path) -> None:
     assert fin("delete", "acme", "--yes").exit_code == 0
 
     result = fin("audit", "acme")
 
     assert result.exit_code == 0, result.output
-    runs = [line for line in result.stdout.splitlines() if " ingest-batch -> " in line]
-    assert len(runs) == 1
-    assert runs[0].endswith("ingest-batch -> failures (loaded 1, failed 1)")
+    runs = [line for line in result.stdout.splitlines() if " ingest -> " in line]
+    assert [line.split(" ingest -> ")[1] for line in runs] == [
+        "failures (loaded 0, failed 1)",
+        "ok (loaded 1, failed 0)",
+    ]
     assert re.search(r"error E\d+ acme/broken\.pdf ", result.stdout)
 
 

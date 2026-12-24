@@ -80,7 +80,7 @@ fiscal_year_start_month = 4
 gates = "on"
 
 [dataroom]
-# Data-room intake (`fin dataroom scan`): an archive that would unpack to more than this many
+# Loading a folder (`fin ingest`): an archive that would unpack to more than this many
 # megabytes is refused and listed, never unpacked.
 archive_limit_mb = 2048
 

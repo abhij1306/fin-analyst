@@ -1,6 +1,7 @@
 """`fin schema`: the views meant for questions, each with its columns and types (read from the
-database), one line of meaning and one example query (`VIEW_NOTES`). Also the hint E504 adds
-when a query names a column that does not exist: the columns of the tables in the query.
+database), one line of meaning and, for one view, an example query (`VIEW_NOTES`). Also the hint
+E504 adds when a query names a column that does not exist: the columns of the tables in the
+query.
 """
 
 import re
@@ -13,6 +14,7 @@ import duckdb
 
 from fin.db.conn import connect
 from fin.db.schema import in_memory
+from fin.discrepancies.view import add_view as add_discrepancies
 from fin.paths import company_db_path
 from fin.statements import add_view
 
@@ -87,8 +89,153 @@ VIEW_NOTES = {
             "account = 'revenue'"
         ),
     },
+    "trial_balance_current": {
+        "about": (
+            "The trial balance per period, ledger by ledger, from the latest file of each "
+            "period; account is the confirmed mapping."
+        ),
+        "example": (
+            "SELECT period, ledger, sum(closing_debit) - sum(closing_credit) AS balance FROM "
+            "trial_balance_current WHERE ledger ILIKE '%rent%' GROUP BY ALL ORDER BY period"
+        ),
+    },
+    "ledger_entries_current": {
+        "about": "The Ledger Vouchers lines, one row per posting.",
+        "example": (
+            "SELECT ledger, entry_date, particulars, debit, credit FROM ledger_entries_current "
+            "WHERE period = 'FY25' ORDER BY greatest(debit, credit) DESC LIMIT 20"
+        ),
+    },
+    "customer_revenue": {
+        "about": (
+            "Revenue per customer and period from the sales register, ranked; segment 'all' is "
+            "every segment together."
+        ),
+        "example": (
+            "SELECT rank, customer, revenue, share FROM customer_revenue WHERE period = 'FY25' "
+            "AND segment = 'all' ORDER BY rank LIMIT 10"
+        ),
+    },
+    "customer_concentration": {
+        "about": "The share of revenue of the top 1, 5, 10 and 20 customers per period.",
+        "example": (
+            "SELECT period, customers, top1_share, top5_share, top10_share FROM "
+            "customer_concentration WHERE segment = 'all'"
+        ),
+    },
+    "customer_collections": {
+        "about": (
+            "What each customer was invoiced, paid and owes at each year end, with overdue ageing."
+        ),
+        "example": (
+            "SELECT customer, open_inr, overdue_over_90_inr FROM customer_collections WHERE "
+            "period = 'FY25' ORDER BY open_inr DESC LIMIT 10"
+        ),
+    },
+    "retention_by_basis": {
+        "about": "Net and gross revenue retention and customer retention per year.",
+        "example": (
+            "SELECT period, slice, net_retention, gross_retention, logo_retention FROM "
+            "retention_by_basis"
+        ),
+    },
+    "product_revenue": {
+        "about": "Revenue per product and period from the sales register.",
+        "example": (
+            "SELECT product, revenue FROM product_revenue WHERE period = 'FY25' AND segment = "
+            "'all' ORDER BY revenue DESC LIMIT 10"
+        ),
+    },
+    "revenue_by_class": {
+        "about": (
+            "Revenue per confirmed product class (services, resale), recurring or not, with growth."
+        ),
+        "example": (
+            "SELECT period, class, recurring, revenue, share FROM revenue_by_class WHERE "
+            "segment = 'all'"
+        ),
+    },
+    "sales_lines": {
+        "about": (
+            "The sales register line by line, with the period, product class and segment each "
+            "line counts in."
+        ),
+        "example": (
+            "SELECT strftime(invoice_date, '%Y-%m') AS month, sum(amount_inr) AS sales FROM "
+            "sales_lines WHERE period = 'FY25' GROUP BY 1 ORDER BY 1"
+        ),
+    },
+    "register_lines_current": {
+        "about": "The sales and purchase registers as filed (kind 'sales' or 'purchase').",
+        "example": (
+            "SELECT vendor, sum(amount_inr) AS bought FROM register_lines_current WHERE kind = "
+            "'purchase' AND invoice_date BETWEEN '2024-04-01' AND '2025-03-31' GROUP BY 1 ORDER"
+            " BY 2 DESC LIMIT 10"
+        ),
+    },
+    "bank_lines_current": {
+        "about": "The bank statements line by line.",
+        "example": (
+            "SELECT txn_date, remarks, debit, credit FROM bank_lines_current ORDER BY "
+            "greatest(debit, credit) DESC LIMIT 20"
+        ),
+    },
+    "headcount": {
+        "about": "Employees per payroll file and function.",
+        "example": "SELECT period, function, employees FROM headcount",
+    },
+    "top_earners": {
+        "about": "The highest paid employees of each payroll file.",
+        "example": "SELECT rank, designation, ctc, ctc_share FROM top_earners ORDER BY rank",
+    },
+    "stub_figures": {
+        "about": (
+            "The current part-year from its trial balance (unaudited), one row per account: "
+            "current_facts and metrics do not have it."
+        ),
+        "example": "SELECT period, account, value FROM stub_figures WHERE account = 'revenue'",
+    },
+    "net_debt": {
+        "about": "Cash, debt, debt-like items and net debt per year end.",
+        "example": "SELECT period, cash, debt, net_debt, unclassified_ledgers FROM net_debt",
+    },
+    "nwc_year_end": {
+        "about": "Net working capital per year end and its parts.",
+        "example": (
+            "SELECT period, trade_receivables, inventories, trade_payables, net_working_capital"
+            " FROM nwc_year_end"
+        ),
+    },
+    "adjusted_ebitda": {
+        "about": (
+            "Reported and adjusted EBITDA per period, with the investor's and the seller's view."
+        ),
+        "example": (
+            "SELECT period, reported_ebitda, accepted_adjustments, adjusted_ebitda, "
+            "proposed_adjustments FROM adjusted_ebitda"
+        ),
+    },
+    "ebitda_bridge": {
+        "about": "The steps from reported to adjusted EBITDA.",
+        "example": "SELECT period, step, description, amount FROM ebitda_bridge ORDER BY step",
+    },
+    "related_party_transactions": {
+        "about": (
+            "Dealings with related parties; empty until disclosures are loaded, which is not "
+            "the same as none."
+        ),
+        "example": "SELECT party, period, nature, amount FROM related_party_transactions",
+    },
+    "discrepancies": {
+        "about": "The differences between two sources that fin reconcile found.",
+        "example": (
+            "SELECT reconciliation, period, key, left_amount, right_amount, unexplained FROM "
+            "discrepancies WHERE over_threshold ORDER BY abs(unexplained) DESC LIMIT 20"
+        ),
+    },
 }
 QUESTION_VIEWS = tuple(VIEW_NOTES)
+KEYS = ("engagement_id", "file_id", "run_id", "sheet", "row", "class_basis", "provisional_lines")
 
 _FROM = re.compile(r"\b(?:from|join|update|into)\s+\"?(\w+)", re.IGNORECASE)
 _MISSING = re.compile(r'column (?:named )?"(\w+)"', re.IGNORECASE)
@@ -99,10 +246,12 @@ def _database(root: Path, company: str | None) -> Iterator[duckdb.DuckDBPyConnec
     if company is None:
         with in_memory("company") as con:
             add_view(con, root)
+            add_discrepancies(con)
             yield con
     else:
         with connect(company_db_path(root, company)) as con:
             add_view(con, root)
+            add_discrepancies(con)
             yield con
 
 
@@ -138,11 +287,19 @@ def describe(
 
 
 def format_schema(views: list[dict[str, Any]]) -> str:
+    """One view with its column types and an example; several each with their column names only."""
     blocks = []
     for view in views:
-        columns = ", ".join(f"{c['name']} {c['type']}" for c in view["columns"])
-        blocks.append(f"{view['view']}: {view['about']}\n  {columns}\n  e.g. {view['example']}")
-    return "\n\n".join(blocks)
+        typed = len(views) == 1
+        columns = ", ".join(
+            f"{c['name']} {c['type']}" if typed else c["name"]
+            for c in view["columns"]
+            if typed or c["name"] not in KEYS
+        )
+        example = f"\n  e.g. {view['example']}" if typed else ""
+        blocks.append(f"{view['view']}: {view['about']}\n  {columns}{example}")
+    more = "" if len(views) == 1 else "\n\n--table <view>: its types and an example query"
+    return "\n".join(blocks) + more
 
 
 def column_hint(con: duckdb.DuckDBPyConnection, sql: str, cause: str, company: str) -> str:

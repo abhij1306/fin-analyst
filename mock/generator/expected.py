@@ -95,8 +95,8 @@ def _documents(books: b.Books) -> list[str]:
         "## Documents and what fin should store",
         "",
         "Paths are under `mock/dataroom/` (the same tree is in "
-        "`mock/zipped/corvane_dataroom.zip`). Kind is what the "
-        "data-room plan should say (`fin dataroom scan`).",
+        "`mock/zipped/corvane_dataroom.zip`). Kind is what "
+        "`fin ingest corvane mock/dataroom --check --json` should say.",
         "",
     ]
     rows = [
@@ -332,7 +332,7 @@ def _setup() -> list[str]:
         "management reply are in `mock/extra/`.",
         "",
         "Order: ingest the statements first (they create the company), then `fin engagement open`, "
-        "then the diligence files (`--kind`, or `fin dataroom scan corvane mock/zipped`). A "
+        "then the diligence files (`--kind`, or `fin ingest corvane mock/dataroom`). A "
         "ledger can be mapped once a loaded trial balance lists it; the trial balances list every "
         "ledger with an entry in the period, at a nil balance too.",
         "",

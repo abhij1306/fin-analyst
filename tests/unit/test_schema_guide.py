@@ -7,6 +7,7 @@ import pytest
 from fin.audit.errors import SqlFailed
 from fin.audit.logger import Run
 from fin.db.conn import connect
+from fin.discrepancies.view import add_view as add_discrepancies
 from fin.paths import company_db_path
 from fin.query.guide import QUESTION_VIEWS, describe, format_schema
 from fin.query.run import run_select
@@ -30,6 +31,7 @@ def test_every_column_of_every_question_view_is_in_the_output(root: Path) -> Non
 
     with connect(company_db_path(root, "acme")) as con:
         add_view(con, root)
+        add_discrepancies(con)
         for view in views:
             described = [(c["name"], c["type"]) for c in view["columns"]]
             actual = [(r[0], r[1]) for r in con.execute(f"DESCRIBE {view['view']}").fetchall()]
@@ -82,7 +84,7 @@ RUNS = [
 FAILS = [
     ("SELECT document_id FROM current_facts", "current_facts (fact_id, fact_ids, doc_id,"),
     ("SELECT input_account FROM metric_inputs", "metric_inputs (fiscal_year, period, scope,"),
-    ("SELECT label FROM current_facts", "label is a column of fact_sources, metric_definitions"),
+    ("SELECT label FROM current_facts", "label is a column of discrepancies, fact_sources, "),
     ("SELECT f.source_file FROM facts f", "source_file is a column of fact_sources"),
 ]  # fmt: skip
 

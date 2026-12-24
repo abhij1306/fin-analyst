@@ -355,8 +355,8 @@ def test_an_answer_names_the_held_document_that_covers_its_period(
 
     assert answer.get("flags") == (
         [
-            "document 2 fs2.xlsx (audited) is held, so the current figures leave it out: "
-            "it covers FY25; 1 open findings (`fin findings list acme`)"
+            "doc_id 2 (fs2.xlsx, audited) is held, so the current figures leave it out: "
+            "it covers FY25; 1 open findings (fin findings list acme)"
         ]
         if flagged
         else None

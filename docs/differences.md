@@ -12,8 +12,8 @@ their own tables, never as company data: they never reach `facts`, `current_fact
 - `fin reference add <co> <file> --source "name" [--unit U] [--reading <csv>]` reads the file as `fin ingest` reads a
   company file, archives it under `archive/<co>/reference/` and stores each figure with its sheet and cell (or page),
   label, period, scope, unit and reader. The source is required (E980); a file added before is refused (E105). It
-  prints the figures, the new lines and the lines waiting for a mapping. A data-room databook's source is its path in
-  the data room.
+  prints the figures, the new lines and the lines waiting for a mapping. A databook found by `fin ingest <co> <folder>` has its
+  path in the folder as its source.
 - **Lines**: one per statement, section and label. A label the dictionary knows is mapped at once (`dictionary`); the
   others wait (`pending`). Claude proposes mappings (all or nothing) to an account of the line's statement or a metric,
   in rupees (E981 otherwise). Only the user confirms or rejects a line; `fin sql --write` cannot (E505).

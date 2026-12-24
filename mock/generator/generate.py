@@ -46,7 +46,7 @@ COMPANY, AUDITOR, BANK, ADVISER = (
 class Document:
     path: str  # under mock/dataroom/
     source: str  # who sent it
-    kind: str  # the kind fin's data-room plan should give it
+    kind: str  # the kind fin should give it
     fmt: str  # xlsx, xls or pdf
     build: Callable[[b.Books], list]
     note: str = ""
@@ -236,7 +236,7 @@ DOCUMENTS = [
         "FY25 from the provisional statements",
     ),
 ]
-ZIP = "zipped/corvane_dataroom.zip"  # in a folder of its own: `fin dataroom scan` takes a folder
+ZIP = "zipped/corvane_dataroom.zip"  # in a folder of its own: `fin ingest` takes a folder
 EXTRA = {
     "walk_sheet_fy23-fy25.xlsx": r.walk_sheet,
     **bank_extra.extra(),

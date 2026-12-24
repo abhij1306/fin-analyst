@@ -57,21 +57,21 @@ def test_check_reads_the_file_and_writes_no_database(data_root: Path, samples: P
     assert digest(company_db_path(data_root, "kestrel")) == before
 
 
-def test_check_takes_one_file_and_not_force(data_root: Path, samples: Path) -> None:
+def test_check_does_not_take_force(data_root: Path, samples: Path) -> None:
     assert runner.invoke(app, ["init"]).exit_code == 0
     path = inbox_file(data_root, samples)
 
     result = runner.invoke(app, ["ingest", "kestrel", str(path), "--check", "--force"])
 
     assert result.exit_code == 2
-    assert "--check needs PATH to be one file" in result.output
+    assert "--check does not take --force or --reading" in result.output
 
 
 def test_ingest_json_is_one_object_with_an_entry_per_file(data_root: Path, samples: Path) -> None:
     assert runner.invoke(app, ["init"]).exit_code == 0
-    inbox_file(data_root, samples)
+    path = inbox_file(data_root, samples)
 
-    result = runner.invoke(app, ["ingest", "kestrel", "--json"])
+    result = runner.invoke(app, ["ingest", "kestrel", str(path), "--json"])
 
     assert result.exit_code == 0, result.output
     data = json.loads(result.stdout)

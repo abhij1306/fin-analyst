@@ -7,6 +7,7 @@ from pathlib import Path
 
 import duckdb
 import pytest
+from openpyxl import load_workbook
 from typer.testing import CliRunner
 
 import fin.ingest
@@ -28,7 +29,8 @@ def test_rows_the_database_refuses_fail_their_file_and_the_next_file_loads(
     inbox = tmp_path / "in"
     inbox.mkdir()
     shutil.copy(KESTREL, inbox / "a_refused.xlsx")
-    shutil.copy(KESTREL, inbox / "b_good.xlsx")
+    book = load_workbook(KESTREL)
+    book.save(inbox / "b_good.xlsx")
     real = fin.ingest.copy_review_accounts
     calls: list[int] = []
 
