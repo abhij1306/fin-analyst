@@ -162,7 +162,7 @@ dated AS (
 )
 SELECT period, year_end, customer, invoice_no, invoice_date, file_id, sheet, "row", age_days,
     CAST(open_inr AS DECIMAL(20, 2)) AS open_inr,
-    CASE WHEN invoice_date IS NULL THEN if(age_days >= 365, 'over 365', 'not aged')
+    CASE WHEN invoice_date IS NULL THEN if(age_days >= 365, 'over 365', 'date not known')
         WHEN age_days <= 90 THEN '0-90' WHEN age_days <= 180 THEN '91-180'
         WHEN age_days <= 365 THEN '181-365' ELSE 'over 365' END AS bucket,
     dated_by
@@ -182,7 +182,7 @@ FROM receivable_ends e LEFT JOIN stated s USING (period) LEFT JOIN ledgers l USI
 
 CREATE VIEW receivable_provision AS
 WITH buckets AS (
-    SELECT * FROM (VALUES (1, '0-90'), (2, '91-180'), (3, '181-365'), (4, 'over 365'), (5, 'not aged'),
+    SELECT * FROM (VALUES (1, '0-90'), (2, '91-180'), (3, '181-365'), (4, 'over 365'), (5, 'date not known'),
         (6, 'total')) b(n, bucket)
 ),
 years AS (SELECT * FROM receivable_basis WHERE period IN (SELECT period FROM fdd_year_ends)),
@@ -217,7 +217,7 @@ JOIN sums t ON t.period = s.period AND t.bucket = 'total'
 JOIN receivables_reported r ON r.period = s.period
 LEFT JOIN untested u ON u.period = s.period
 LEFT JOIN provision_balances p ON p.period = s.period AND p.kind = 'doubtful_debts'
-WHERE s.bucket <> 'not aged' OR s.open_inr <> 0
+WHERE s.bucket <> 'date not known' OR s.open_inr <> 0
 ORDER BY s.period, s.n;
 
 CREATE VIEW customer_collections AS

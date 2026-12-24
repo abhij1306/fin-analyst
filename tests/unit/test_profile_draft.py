@@ -470,16 +470,42 @@ def test_a_two_column_trial_balance_is_drafted(tmp_path: Path) -> None:
     assert found.kind == "trial_balance"
 
 
-def test_a_kind_fin_does_not_know_is_said(root: Path, tmp_path: Path) -> None:
-    path = book(tmp_path / "bank.xlsx", [[YEAR], *BANK])
-    result = fin("profile", "propose", "acme", str(path), "--kind", "typo")
-    assert "'typo'" in plain(result.output)
-    assert "E012" not in result.output
-
-
 def test_a_party_called_total_with_numbers_for_codes_is_an_order(tmp_path: Path) -> None:
     rows = [["Order book as at 31-Mar-2025"], ["Customer Name", "PO No", "Order Value"],
             ["Total (India) Ltd", 4401, 900], ["Total for March", None, 900]]  # fmt: skip
     (found,) = drafts(book(tmp_path / "orders.xlsx", rows), "orderbook")
     assert "India" not in found.text
     assert "Total for March" in found.text
+
+
+def test_a_2b_with_one_total_a_supplier_is_drafted_and_loads(root: Path, tmp_path: Path) -> None:
+    head = [["GST returns summary FY2024-25 (Rs)"], []]
+    months = ["Month", "Taxable value", "CGST", "SGST", "IGST"]
+    supplier = ["Supplier GSTIN", "Supplier Name", "Taxable value", "CGST", "SGST", "IGST"]
+    path = book(
+        tmp_path / "gst.xlsx",
+        {
+            "GSTR-1": [*head, months, ["Apr-2024", 1000, 90, 90, 0]],
+            "GSTR-2B": [*head, ["Month", "CGST", "SGST", "IGST"], ["Apr-2024", 9, 9, 0]],
+            "GSTR-2B Supplier-wise": [*head, supplier, ["27AAAAA0000A1Z5", "Alder", 400, 0, 0, 72],
+                                      ["Total", None, 400, 0, 0, 72]],
+        },
+    )  # fmt: skip
+
+    said = propose(path)
+    assert "gstr1" in said
+    assert "suppliers 1" in said
+    assert "sheets no profile above reads: GSTR-2B" in said
+    fin_output("profile", "confirm", "1", "2")
+    fin_output("ingest", "acme", str(path), "--kind", "gst")
+    assert query(
+        root,
+        "SELECT invoice_no, document_type, invoice_date, taxable_value, igst FROM gstr2b_lines",
+    ) == [("supplier total", "supplier total", date(2025, 3, 31), 400, 72)]
+
+
+def test_an_unknown_kind_is_a_usage_error(tmp_path: Path) -> None:
+    result = fin("profile", "propose", "acme", str(tmp_path / "x.xlsx"), "--kind", "gstr2b")
+
+    assert result.exit_code == 2
+    assert "--kind takes" in plain(result.output)

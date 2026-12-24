@@ -143,3 +143,72 @@ WHERE NOT EXISTS (
     WHERE u.statement = c.statement AND u.period = b.period AND u.scope = c.scope AND u.doc_id = c.doc_id
 )
 GROUP BY p.period, c.scope, s.metric, b.period;
+
+CREATE TABLE expense_note_lines (
+    file_id INTEGER NOT NULL,
+    sha256 VARCHAR NOT NULL,
+    sheet VARCHAR,
+    source_row INTEGER NOT NULL,
+    account VARCHAR NOT NULL CHECK (account IN ('other_expenses', 'finance_cost')),
+    label VARCHAR NOT NULL,
+    place INTEGER NOT NULL,
+    filed VARCHAR NOT NULL
+);
+
+CREATE MACRO plain_label(label) AS regexp_replace(lower(label), '[^a-z0-9]+', ' ', 'g');
+
+CREATE VIEW expense_places AS
+WITH used AS (
+    SELECT u.period, u.scope, u.doc_id, d.sha256, d.file_name, y.period_end,
+        row_number() OVER (PARTITION BY u.doc_id ORDER BY y.period_end DESC) AS place,
+        count(DISTINCT u.scope) OVER (PARTITION BY u.doc_id) AS scopes,
+        first_value(u.doc_id) OVER (PARTITION BY u.period, u.scope ORDER BY u.place) AS used_doc_id
+    FROM statement_documents u
+    JOIN documents d ON d.doc_id = u.doc_id
+    JOIN fiscal_periods y ON y.period = u.period
+    WHERE u.statement = 'profit_and_loss'
+),
+same_basis AS (
+    SELECT a.* FROM used a
+    WHERE NOT EXISTS (
+        SELECT 1 FROM document_pairs p
+        WHERE p.doc_id = a.doc_id AND p.other_doc_id = a.used_doc_id AND p.statement = 'profit_and_loss'
+            AND p.period = a.period AND p.scope = a.scope AND p.account IN ('other_expenses', 'finance_cost')
+            AND abs(coalesce(p.difference, p.other_value, p.value))
+                > (SELECT CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)))
+    )
+)
+SELECT u.period, u.scope, u.period_end, n.account, n.label, n.filed,
+    u.file_name || ' ' || coalesce(n.sheet || '!', 'row ') || n.source_row AS source
+FROM same_basis u
+JOIN expense_note_lines n ON n.sha256 = u.sha256 AND n.place = u.place
+WHERE u.scopes = 1
+UNION ALL
+SELECT u.period, u.scope, u.period_end, f.account, r.raw_label, r.raw_value_text,
+    u.file_name || coalesce(' ' || r.sheet || '!' || r.cell, ' p.' || r.page, '')
+FROM same_basis u
+JOIN facts f ON f.doc_id = u.doc_id AND f.period = u.period AND f.scope = u.scope
+JOIN raw_values r ON r.raw_id = f.raw_id AND r.statement = 'profit_and_loss'
+WHERE f.account IN ('other_expenses', 'finance_cost');
+
+CREATE VIEW ebitda_basis_notes AS
+WITH placed AS MATERIALIZED (
+    SELECT *, trim(plain_label(label)) AS words FROM expense_places
+    WHERE NOT regexp_matches(trim(plain_label(label)), '^((sub |grand )?total|others?|misc[a-z]*( expenses)?)$')
+)
+SELECT o.period, o.scope,
+    'not like for like: ' || string_agg(
+        '''' || o.label || ''' (' || o.filed || ' as filed, ' || o.source || ') is in other expenses, but in finance cost in '
+            || f.periods, '; ' ORDER BY o.source) AS note
+FROM placed o
+JOIN (
+    SELECT scope, words, string_agg(DISTINCT period, ', ' ORDER BY period) AS periods
+    FROM placed WHERE account = 'finance_cost'
+    GROUP BY scope, words
+) f ON f.scope = o.scope AND f.words = o.words
+WHERE o.account = 'other_expenses'
+    AND NOT EXISTS (
+        SELECT 1 FROM placed b
+        WHERE b.account = 'finance_cost' AND b.period = o.period AND b.scope = o.scope AND b.words = o.words
+    )
+GROUP BY o.period, o.scope;

@@ -12,6 +12,9 @@ blank tax head as
 document number, taxable value or document date fin can read is left out; a filing date that cannot
 be read is stored blank; a document date outside the file's period, or the same supplier and
 document twice, is loaded as filed.
+
+A sheet with one total a supplier and no documents loads one row a supplier, its document number and
+type `SUPPLIER_TOTAL`, dated the last day of the file's period.
 """
 
 from datetime import date
@@ -29,6 +32,7 @@ from fin.periods import months_between
 from fin.unread import Unreadable, cell, keep_out, no_rows, note
 
 AMOUNTS = ("invoice_value", "taxable_value", "igst", "cgst", "sgst", "cess")
+SUPPLIER_TOTAL = "supplier total"
 COLUMNS = (
     'file_id, sheet, "row", period, vendor, invoice_no, document_type, invoice_date, '
     + ", ".join(AMOUNTS)
@@ -71,13 +75,17 @@ def _amounts(r: SheetRow, kind: str, profile: Any, where: str) -> list[Decimal |
     """AMOUNTS with the sign of the document's type, as filed when it states none: a blank invoice
     value stays None, a blank tax head is 0, and a tax head the file has no column for is None."""
     sign = Decimal(-1) if norm(kind) == "credit note" else Decimal(1)
-    if not _text(r.cells.get("document_type")):
+    if kind == SUPPLIER_TOTAL or not _text(r.cells.get("document_type")):
         sign = None
     value, taxable, *taxes = [_signed(r.cells.get(f), sign, profile, where) for f in AMOUNTS]
     if taxable is None:
         raise Unreadable(f"{where}: no taxable value")
     blank = (Decimal("0.00") if field in r.cells else None for field in AMOUNTS[2:])
     return [value, taxable, *(t if t is not None else b for t, b in zip(taxes, blank, strict=True))]
+
+
+def _by_document(profile: Any) -> bool:
+    return "invoice_no" in profile.columns.values()
 
 
 def _filing_date(r: SheetRow, profile: Any, where: str) -> date | None:
@@ -122,10 +130,15 @@ def _row(
     without a supplier name, document number, document date or taxable value."""
     (profile, seen), where = read_as, f"{file['file_name']} {r.sheet}!{r.row}"
     vendor, number = _text(r.cells.get("vendor")), _text(r.cells.get("invoice_no"))
+    if not _by_document(profile):
+        number = SUPPLIER_TOTAL
     if not vendor or not number:
         raise Unreadable(f"{where}: no supplier name or document number")
-    day = _document_date(r, file, profile, where)
-    kind = _text(r.cells.get("document_type")) or "Regular"
+    if _by_document(profile):
+        day = _document_date(r, file, profile, where)
+        kind = _text(r.cells.get("document_type")) or "Regular"
+    else:
+        day, kind = file["period_end"], SUPPLIER_TOTAL
     values = _amounts(r, kind, profile, where)
     key = (norm(vendor), f"{norm(kind)} {norm(number)}")
     if key in seen:
@@ -161,6 +174,8 @@ def load(
     insert_rows(con, "gstr2b_lines", found, COLUMNS)
     notes = sum(1 for row in found if row[9] < 0)
     suppliers = len({row[4] for row in found})
+    if not _by_document(table.profile):
+        return [f"GSTR-2B {file['period']}: one total for each of {suppliers} suppliers"]
     return [
         f"GSTR-2B {file['period']}: {len(found)} supplier documents ({notes} credit notes) from "
         f"{suppliers} suppliers"

@@ -292,7 +292,7 @@ ANALYSES = (
         ("period", "basis", "level", "segment", "product_line", "lines", "matched_lines",
          "revenue", "matched_revenue", "matched_cost", "transaction_margin",
          "transaction_margin_share", "coverage", "class"),
-        "core sales register lines matched to purchase register lines by Purchase Id",
+        "core sales register lines matched to their purchase register lines",
         money=("revenue", "matched_revenue", "matched_cost", "transaction_margin"),
         ratios=("transaction_margin_share", "coverage"),
     ),

@@ -16,7 +16,7 @@ from fin.playbook import Resolved
 from tests.helpers import run
 
 REVENUE = {"FY24": 9000000, "FY25": 10000000}
-FILE = ("mis.xlsx", "KPI!C4", None)
+FILE = ("fsFY25.xlsx", "KPI!C4", None)
 
 
 @pytest.fixture(scope="module")
@@ -151,7 +151,7 @@ def test_the_query_draft_carries_both_figures(added: tuple[Path, dict]) -> None:
     assert query["status"] == "draft"
     assert query["amount"] == Decimal(500000)
     assert query["sources"] == (
-        "management figure ₹9,500,000.00: mis.xlsx KPI!C4; books ₹9,000,000.00: metric revenue"
+        "management figure ₹9,500,000.00: fsFY25.xlsx KPI!C4; books ₹9,000,000.00: metric revenue"
     )
     fin_run = run(root)
     with pytest.raises(ClaimUnknown):
@@ -188,3 +188,20 @@ def test_refusals(root: Path, measure: str, period: str, value: str, source: tup
     with pytest.raises(ClaimRefused) as err:
         add(root, measure, period, value, source)
     assert err.value.code == "E875"
+
+
+def test_a_document_fin_has_not_seen_is_refused(root: Path) -> None:
+    with pytest.raises(ClaimRefused, match="neither a file loaded"):
+        add(root, "revenue", "FY25", "10000000", ("nowhere.xlsx", "KPI!C4", None))
+
+
+def test_a_group_figure_needs_its_scope(root: Path) -> None:
+    group = (None, None, "The group's revenue is 1 crore, the CFO")
+    with pytest.raises(ClaimRefused, match="--scope consolidated"):
+        add(root, "revenue", "FY25", "10000000", (None, None, "Groups revenue of 1 crore"))
+    with pytest.raises(ClaimRefused, match="--scope consolidated"):
+        add(root, "revenue", "FY25", "10000000", group)
+
+    stated = store.add(run(root), "acme", measure="revenue", period="FY25", value="10000000",
+                       source=group, scope="consolidated", actor="ai:claude")  # fmt: skip
+    assert stated["scope"] == "consolidated"

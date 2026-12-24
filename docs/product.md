@@ -126,7 +126,10 @@ The tables and views: [development.md](development.md#data-model).
 - Two documents that give a period differently: one E404 finding per period and scope lists the lines that differ over the tolerance, the
   other document's figure and this one's (view `document_differences`: each pair of documents once, over the tolerance). It informs and holds nothing, so a restatement
   needs no acceptance to be used. The year's EBITDA then carries a note of the lines that moved, and a growth or
-  CAGR from a year only filed on the first basis says it is not like for like; fin restates no year itself: `fin adjust
+  CAGR from a year only filed on the first basis says it is not like for like. A year whose notes have a cost under other
+  expenses that another year's notes have under finance costs (channel finance, bill discounting) says so on its EBITDA,
+  with the figure as filed and its cell, and moves nothing (view `ebitda_basis_notes`); fin sees it in the notes sheets
+  of a workbook and in statement lines, not in the notes of a PDF, and only for the same wording; fin restates no year itself: `fin adjust
   propose` can put the earlier year on the new basis. The comparison is with the document used without this one. When most lines of a
   statement differ by a unit factor the unit is wrong (E405): that holds the document, but never an audited one against
   one that is not. A third party's databook is a reference, never a company document.
@@ -495,7 +498,7 @@ no script, nothing loaded from elsewhere). It is made on every run in seconds, w
 - **Length**: a long table shows its largest rows (the latest months or quarters for a series), never more than 40, and
   says how many there are and where all of them are: the databook, or a view.
 - **Narrative**: the first run also writes `narrative.md`, a stub with each section, and prints the facts
-  to write it from (each section's figures by the name that cites them, the first rows of its lists; `--facts` prints
+  to write it from (each section's figures by the name that cites them, growth that is not like for like said so, the first rows of its lists; `--facts` prints
   them again). Claude fills it and runs the command again. It never types a number (E602) and has no valuation, rating or buy/don't-buy
   language (E972); it cites `{{metric:ttm_revenue:FY26-Q2}}`, `{{fact:revenue:FY25}}` and
   `{{figure:adjusted_ebitda:FY25}}`, and an unknown one is E601 or E874. A run that refuses writes nothing: the last
@@ -526,7 +529,8 @@ works as any other.
   mapping, a merge) is still the user's.
 - **The summary** gives counts, not contents: loaded per kind with the periods, held for a finding, waiting for an
   engagement, stored as plain tables (those that look like a kind by their name wait for a column profile, grouped by
-  that kind with one next command), not loaded with the reason and what to do, and what waits for the user. `--json` has a row per file.
+  that kind with one next command), a file whose name states another year than its content (it loads as its content), a
+  file that took another's place, not loaded with the reason and what to do, and what waits for the user. `--json` has a row per file.
   `--check` says what each file would load as and loads nothing (an archive is still unpacked).
 - **Not loaded, and said**: a Google Docs or Sheets link file (it holds no data: in Google Drive choose File > Download
   > Excel), a file Google Drive keeps online only (never opened, since that would download it), an empty file, a link,
@@ -846,7 +850,8 @@ Concepts:
 - **Management figure**: a figure the company's MIS, a deck or the user states for a measure (revenue, core revenue,
   revenue by product line, customer count, top 1/5/10 share of core or of total revenue, retention on the run-rate, capex, headcount, gross margin, EBITDA).
   `fin claims add <co>` stores it apart from the figures (Claude from a document it read, with `--file` and `--ref`;
-  the user's own figure only with `--words`; E875). `fin claims list` (References, "Management figures") shows each
+  the user's own figure only with `--words`; the document is one loaded or a file that exists; a figure whose text says
+  group or consolidated needs `--scope`; E875). `fin claims list` (References, "Management figures") shows each
   beside the books: the difference, its share and a verdict (`ties`, a share to the precision it was stated in; `close` within `claim_close_pct`,
   `books_lower`, `books_higher`, `no_books_figure`), and the figure used and why (`source_conflict`). `fin claims
   query <co> <id> --question` drafts a query with both figures; `fin claims drop` sets one aside (E876).
@@ -879,7 +884,7 @@ Concepts:
 | Gate | Checklist | Unlocks |
 |---|---|---|
 | G1 Ingestion | Statement figures for every annual period, no held documents, no mapping items waiting; with source files, the trial balance checks (a file the user says the company does not have passes, with their words), payroll unit confirmed and bank parses tied | approving G2 |
-| G2 Reconciliation | No query in draft; every reconciliation whose inputs are loaded (bank to ledger, register to books and to the reported figures, ledger to trial balance) ran on current data, its lines at or above the threshold (a bank ledger with no statement too) and the total of the smaller ones queried | `fin adjust accept\|reject` |
+| G2 Reconciliation | No query in draft; every reconciliation whose inputs are loaded (bank to ledger, register to books and to the reported figures, ledger to trial balance) ran on current data, its lines at or above the threshold (a bank ledger with no statement too) and the total of the smaller ones queried | `fin adjust accept\|reject\|withdraw` |
 | G3 Recast | With a sales register: the recast ran per period, invoices at or above the threshold that need service dates and have none (not goods) are queried, each period's difference has a `recast` adjustment | `fin engagement close` (with queries or adjustments) |
 
 There is no adjustments gate (owner decision, 2026-11-30). Proposed adjustments, accepted adjustments whose evidence is

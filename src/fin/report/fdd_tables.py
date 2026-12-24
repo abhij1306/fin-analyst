@@ -148,6 +148,59 @@ def net_debt_table(data: dict[str, Any], unit: Display) -> str:
     )  # fmt: skip
 
 
+def _without(data: dict[str, Any], found: list[dict[str, Any]], why: str) -> str:
+    """The periods the rows leave out, and why; "" when none is."""
+    have = {r["period"] for r in found}
+    lacks = [p for p in data["periods_shown"] if p not in have]
+    return f"\n\nNot known for {', '.join(lacks)}: {why}." if found and lacks else ""
+
+
+def borrowings_table(data: dict[str, Any], unit: Display) -> str:
+    """Each borrowing account's daily average beside what it owed at the end."""
+    found, more = largest(data["borrowings"], "average_owed", view("bank_borrowings"))
+    rows = [
+        [_label(r["period"], data["stub"]), r["account"],
+         f"{r['covered_from']} to {r['covered_to']}",
+         *(_m(r[k], unit) for k in ("owed_at_end", "average_owed", "peak_owed"))]
+        for r in found
+    ]  # fmt: skip
+    empty = "Not known: no loaded bank statement shows an overdraft, cash credit or loan balance."
+    return (
+        table(["Period", "Account", "Statement lines", "At the end", "Daily average", "Peak"],
+              rows, empty) + more
+        + _without(data, data["borrowings"], "no loaded bank statement shows a borrowing")
+    )  # fmt: skip
+
+
+def stock_age_table(data: dict[str, Any], unit: Display) -> str:
+    """Closing stock by age, as the company files it or from the period's receipts."""
+
+    def cell(value: Any) -> str:
+        return "not known" if value is None else _m(value, unit)
+
+    def note(r: dict[str, Any]) -> str:
+        said = [f"{r['not_aged']} of {r['items']} items have no age"] if r["not_aged"] else []
+        if r["above_value"]:
+            said.append(f"ageing above the closing value on {r['above_value']} items: quantities?")
+        return "; ".join(said)
+
+    found = data["stock_age"]
+    ages = {"over_1_year": "Over 1 year", "over_2_years": "Over 2 years",
+            "from_before": "Held since before the period"}  # fmt: skip
+    if all(r["from_before"] is None for r in found):
+        del ages["from_before"]
+    rows = [
+        [_label(r["period"], data["stub"]), _m(r["closing_value"], unit),
+         *(cell(r[k]) for k in ages), note(r)]
+        for r in found
+    ]  # fmt: skip
+    return table(
+        ["Period", "Closing stock", *ages.values(), "Note"],
+        rows,
+        "Not known: no stock summary is loaded (`fin ingest --kind stock`).",
+    ) + _without(data, found, "no stock summary is loaded")
+
+
 def coverage_table(data: dict[str, Any], unit: Display) -> str:
     rows = [
         [

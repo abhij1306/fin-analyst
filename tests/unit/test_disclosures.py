@@ -308,3 +308,21 @@ def test_a_vendor_sharing_a_directors_surname_or_address_is_listed(
     }
     assert "possible (for the user): Tarn Advisors LLP" in related.format_party(rows[RAVI])
     assert sql(root, "SELECT * FROM related_party_links") == []
+
+
+def test_the_parties_of_one_ledger_are_compared_with_it_together(
+    root: Path, tmp_path: Path
+) -> None:
+    ROWS.append(
+        row("related_party_transaction", "Loan taken", 13, counterparty="Asha Menon", amount="0.6",
+            unit="lakh", books="credit", ledger=LOAN)
+    )  # fmt: skip
+    try:
+        loaded(root, tmp_path)
+    finally:
+        ROWS.pop()
+
+    [loan] = [x for key, x in lines(root).items() if LOAN in key]
+
+    assert loan["key"] == f"Asha Menon, {RAVI} credit {LOAN}"
+    assert (loan["left_amount"], loan["right_amount"], loan["kind"]) == (210000, 210000, "matched")

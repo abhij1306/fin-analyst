@@ -109,8 +109,10 @@ def text(result: dict[str, Any]) -> str:
     out = [f"Receivables open more than {stale['value']} years at a year end "
            f"(stale_receivable_years, {stale['source']}):"]  # fmt: skip
     out += [
-        f"  {r['period']} ({r['year_end']}): {r['stale_invoices']} invoices, open "
-        f"{r['stale_open_inr']}; doubtful debts provision {known(r['provision_inr'])}"
+        f"  {r['period']} ({r['year_end']}): {known(r['stale_invoices'])} invoices, open "
+        f"{known(r['stale_open_inr'])}"
+        + (f", date not known {d}" if (d := r["date_not_known_inr"]) is not None else "")
+        + f"; doubtful debts provision {known(r['provision_inr'])}"
         + (f" ({r['note']})" if r["note"] else "")
         for r in result["stale_receivables"]
     ] or ["  no bank vs invoices run (`fin reconcile <co> bank_vs_invoices`): not known"]

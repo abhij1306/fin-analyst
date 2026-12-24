@@ -47,7 +47,9 @@ CREATE TABLE tax_ledgers (
     tax_ledger_id INTEGER PRIMARY KEY DEFAULT nextval('tax_ledgers_seq'),
     ledger VARCHAR NOT NULL UNIQUE,
     status VARCHAR NOT NULL CHECK (status IN ('proposed', 'confirmed', 'rejected')),
-    tax_class VARCHAR CHECK (tax_class IN ('gst_output', 'gst_input', 'rcm', 'tds', 'income_tax', 'mat_credit')),
+    tax_class VARCHAR CHECK (
+        tax_class IN ('gst_output', 'gst_input', 'gst_settlement', 'rcm', 'tds', 'income_tax', 'mat_credit')
+    ),
     confidence DOUBLE,
     reason VARCHAR,
     run_id VARCHAR NOT NULL,

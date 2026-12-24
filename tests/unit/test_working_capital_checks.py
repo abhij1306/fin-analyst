@@ -270,3 +270,45 @@ def test_filed_ageing_is_shown_with_no_closing_quantity(con: Any) -> None:
     assert con.execute(
         "SELECT quantity_from_before, value_from_before, aged_over_1_year FROM stock_age"
     ).fetchall() == [(None, None, D("700"))]
+
+
+def test_supplier_totals_are_set_against_what_is_booked(con: Any) -> None:
+    purchases(con, ("VEND-0001", "A1", "x", 1, 1000), ("VEND-0002", "B1", "x", 1, 3000))
+    insert(
+        con, "gstr2b_lines", file_id=3, sheet="S", row=7, period="FY25", vendor="VEND-0001",
+        invoice_no="supplier total", document_type="supplier total",
+        invoice_date=date(2025, 3, 31), taxable_value=600, igst=60, cgst=0, sgst=0, cess=0,
+        run_id="r0",
+    )  # fmt: skip
+
+    assert con.execute(
+        "SELECT vendor, invoices_not_in_2b, value_not_in_2b, gst_not_in_2b "
+        "FROM gst_credit_by_supplier ORDER BY vendor"
+    ).fetchall() == [
+        ("VEND-0001", None, D("400"), D("40")),
+        ("VEND-0002", 1, D("3000"), D("300")),
+    ]
+
+    con.execute("UPDATE gstr2b_lines SET cess = NULL")
+    assert con.execute(
+        "SELECT gst_not_in_2b FROM gst_credit_by_supplier WHERE vendor = 'VEND-0001'"
+    ).fetchall() == [(D("40"),)]
+
+
+def test_with_no_2b_the_credit_is_not_known(con: Any) -> None:
+    purchases(con, ("VEND-0001", "A1", "x", 1, 1000))
+
+    assert con.execute(
+        "SELECT vendor, booked_value, gst_not_in_2b, left(note, 9) FROM gst_credit_by_supplier"
+    ).fetchall() == [(None, D("1000"), None, "not known")]
+
+
+def test_both_views_give_a_vendor_one_premium(con: Any) -> None:
+    purchases(con, ("VEND-0001", "A1", "x", 300, 1000), ("VEND-0002", "B1", "x", 700, 2000))
+    con.execute("CREATE OR REPLACE VIEW related_party_matches AS SELECT 1 AS engagement_id, "
+                "'P' AS party, 'vendor' AS link_kind, 'VEND-0001' AS target")  # fmt: skip
+
+    assert con.execute(
+        "SELECT r.difference, v.difference FROM related_party_pricing r JOIN vendor_prices v "
+        "ON v.vendor = 'VEND-0001'"
+    ).fetchall() == [(D("142.86"), D("142.86"))]

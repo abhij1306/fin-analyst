@@ -1,7 +1,9 @@
 """Tax ledger classes (`fin map tax`; `fin review ... --tax`), docs/product.md F6.
 
-Claude proposes which trial balance ledgers are GST output, GST input, RCM, TDS, income tax or MAT
-credit ledgers (`propose`: {ledger, class, confidence, reason}); nothing is applied. The user
+Claude proposes which trial balance ledgers are GST output, GST input, GST settlement (the net
+payable the output and input ledgers are closed to each month, or an electronic cash or credit
+ledger: its journals are no output tax and no reconciliation counts them), RCM, TDS, income tax or
+MAT credit ledgers (`propose`: {ledger, class, confidence, reason}); nothing is applied. The user
 confirms (`confirm`, `--tax-class` to choose another) or rejects (`reject`) them in review
 (`fin.diligence.mapping_table`, scope 'tax'); fin never confirms one on its own. Only confirmed
 classes are read: by the GST reconciliations (`fin.reconcile.gst`) and the `tax_ledger_balances`
@@ -20,7 +22,7 @@ from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.diligence import mapping_table
 from fin.diligence.engagement import company_database
 
-CLASSES = ("gst_output", "gst_input", "rcm", "tds", "income_tax", "mat_credit")
+CLASSES = ("gst_output", "gst_input", "gst_settlement", "rcm", "tds", "income_tax", "mat_credit")
 _SELECT = (
     "SELECT x.*, a.group_name FROM tax_ledgers x LEFT JOIN ledger_accounts a ON a.ledger = x.ledger"
 )

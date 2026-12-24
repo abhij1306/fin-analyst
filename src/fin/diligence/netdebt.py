@@ -207,6 +207,16 @@ def collect(con: duckdb.DuckDBPyConnection, period: str | None = None) -> dict[s
             "ledger, item_id",
             args,
         ),
+        "unclassified": fetch_dicts(
+            con,
+            "SELECT f.file_period AS period, t.ledger, "
+            "sum(t.closing_debit - t.closing_credit) AS balance "
+            "FROM trial_balance t JOIN current_files f USING (file_id) "
+            "JOIN netdebt_ledger_classes c USING (ledger) WHERE t.row_type = 'ledger' "
+            f"AND c.debt_class IS NULL {'AND f.file_period = ?' if period else ''} "
+            "GROUP BY ALL ORDER BY 1, abs(sum(t.closing_debit - t.closing_credit)) DESC, t.ledger",
+            args,
+        ),
         "metric": fetch_dicts(
             con,
             "SELECT period, scope, CAST(value AS DECIMAL(38, 2)) AS value FROM metrics "
@@ -250,8 +260,13 @@ def format_show(data: dict[str, Any]) -> str:
     """The summary of every period end, then the ledgers and items of the last one with any."""
     out = ["Net debt at each period end (trial balance ledgers by class, and debt-like items)"]
     metric = {r["period"]: r["value"] for r in reversed(data["metric"])}
+    last_open = [r["period"] for r in data["net_debt"] if r["unclassified_ledgers"]][-1:]
     for r in data["net_debt"]:
         out.extend(_period_lines(r))
+        if r["unclassified_ledgers"]:
+            named = r["period"] in last_open
+            out.append(_unclassified(data["unclassified"], r["period"]) if named else
+                       f"    {r['unclassified_ledgers']} ledgers unclassified")  # fmt: skip
         if metric.get(r["period"]) is not None:
             out.append(
                 f"    balance sheet borrowings less cash (metric net_debt), without the classes "
@@ -271,6 +286,17 @@ def format_show(data: dict[str, Any]) -> str:
         more = f"; {len(rows) - NAMED} smaller" if len(rows) > NAMED else ""
         out.append(f"    {name}: {'; '.join(map(_named, rows[:NAMED]))}{more}")
     return "\n".join(out)
+
+
+def _unclassified(rows: list[dict[str, Any]], period: str) -> str:
+    """The period's unclassified ledgers: how many, and the largest by name."""
+    its = [r for r in rows if r["period"] == period]
+    named = "; ".join(f"{r['ledger']} {rupees(r['balance'])}" for r in its[:NAMED])
+    more = f"; {len(its) - NAMED} smaller (`fin netdebt propose`)" if len(its) > NAMED else ""
+    return (
+        f"    {len(its)} ledgers unclassified, so net debt may be incomplete (debit less credit): "
+        f"{named}{more}"
+    )
 
 
 def _named(line: dict[str, Any]) -> str:
@@ -295,10 +321,6 @@ def _period_lines(r: dict[str, Any]) -> list[str]:
         out.append(
             f"    proposed items, not applied: {r['proposed_item_count']} "
             f"({rupees(r['proposed_items'])})"
-        )
-    if r["unclassified_ledgers"]:
-        out.append(
-            f"    {r['unclassified_ledgers']} ledgers unclassified: net debt may be incomplete"
         )
     if r["proposed_classes"]:
         out.append(

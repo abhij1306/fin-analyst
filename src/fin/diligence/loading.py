@@ -21,8 +21,10 @@ import duckdb
 from fin import period_conflicts
 from fin.audit.errors import DataFolderNotWritable, DuplicateFile
 from fin.audit.logger import Run
+from fin.config import load_config
 from fin.db.conn import utcnow
 from fin.diligence import overlap
+from fin.extract.file_year import another_year
 from fin.extract.profiles import Profile
 from fin.findings import record, set_status
 from fin.paths import archive_dir
@@ -268,7 +270,8 @@ def settle(
     (`hold`) and supersede what it replaces: (the file_ids superseded, the lines to show)."""
     asked = overlap.record_overlaps(run, company, con, file)
     hold(con, file)
-    return supersede(run, company, con, file), asked
+    replaced = supersede(run, company, con, file)
+    return replaced, [*_about_file(run, con, file, replaced), *asked]
 
 
 def cross_checks(
@@ -343,6 +346,23 @@ def release(run: Run, company: str, con: duckdb.DuckDBPyConnection, file_id: int
         file=f"{company}/{file['file_name']}",
     )
     return "loaded"
+
+
+def _about_file(
+    run: Run, con: duckdb.DuckDBPyConnection, file: dict[str, Any], replaced: list[int]
+) -> list[str]:
+    """What the user should know of the file itself: a name that states another year than the
+    content, and the files under another name it takes the place of."""
+    covers = (file["period_start"], file["period_end"])
+    month = load_config(run.root).fiscal_year_start_month
+    line = another_year(file["file_name"], covers, file["period"], month)
+    names = con.execute(
+        "SELECT DISTINCT file_name FROM source_files WHERE list_contains(?::INTEGER[], file_id) "
+        "AND file_name <> ? ORDER BY file_name",
+        [replaced, file["file_name"]],
+    ).fetchall()
+    took = f"replaces {', '.join(n for (n,) in names)}: the same kind and period" if names else None
+    return [text for text in (line, took) if text]
 
 
 def head_line(file: dict[str, Any], company: str, what: str) -> str:

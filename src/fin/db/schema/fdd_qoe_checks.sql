@@ -7,16 +7,33 @@ stale AS (
     FROM receivable_open_lines
     WHERE dated_by <= year_end - to_years(CAST(years AS INTEGER))
     GROUP BY period
+),
+undated AS (
+    SELECT period, CAST(sum(open_inr) AS DECIMAL(20, 2)) AS open_inr, min(dated_by) AS before
+    FROM receivable_open_lines
+    WHERE invoice_date IS NULL
+        AND (dated_by IS NULL OR dated_by > year_end - to_years(CAST(years AS INTEGER)))
+    GROUP BY period
 )
-SELECT e.period, e.year_end, CAST(coalesce(s.open_inr, 0) AS DECIMAL(20, 2)) AS stale_open_inr,
-    coalesce(s.invoices, 0) AS stale_invoices, s.oldest AS oldest_invoice,
+SELECT e.period, e.year_end,
+    CASE WHEN u.period IS NULL OR s.period IS NOT NULL THEN CAST(coalesce(s.open_inr, 0) AS DECIMAL(20, 2)) END
+        AS stale_open_inr,
+    CASE WHEN u.period IS NULL OR s.period IS NOT NULL THEN coalesce(s.invoices, 0) END AS stale_invoices, s.oldest AS oldest_invoice,
     CAST(p.provision_inr AS DECIMAL(20, 2)) AS provision_inr,
-    CAST(p.provision_inr - coalesce(s.open_inr, 0) AS DECIMAL(20, 2)) AS provision_less_stale,
+    CASE WHEN u.period IS NULL THEN CAST(p.provision_inr - coalesce(s.open_inr, 0) AS DECIMAL(20, 2)) END
+        AS provision_less_stale,
     p.trial_balance_file,
-    CASE WHEN p.provision_inr IS NULL THEN 'no doubtful debts provision ledger confirmed in the period''s '
-        || 'trial balance (fin provisions): the provision is unknown, not 0' END AS note
+    nullif(concat_ws('; ',
+        CASE WHEN p.provision_inr IS NULL THEN 'no doubtful debts provision ledger confirmed in the period''s '
+            || 'trial balance (fin provisions): the provision is unknown, not 0' END,
+        CASE WHEN u.before IS NOT NULL THEN 'the open amount with no invoice date was billed by ' || u.before
+            || ', before the first register month'
+            WHEN u.period IS NOT NULL THEN 'no sales register dates the open amount: its age is not known' END), '')
+        AS note,
+    u.open_inr AS date_not_known_inr
 FROM ends e
 LEFT JOIN stale s ON s.period = e.period
+LEFT JOIN undated u ON u.period = e.period
 LEFT JOIN provision_balances p ON p.period = e.period AND p.kind = 'doubtful_debts'
 ORDER BY e.period;
 

@@ -77,6 +77,7 @@ FIGURE_TABLE = re.compile(
     r"\b(facts|raw_values|stated_figures|fact_corrections|documents"
     r"|reference_files|reference_lines|reference_values|findings|intake_files|intake_folders|file_dates|source_choices"
     r"|column_profiles|rule_values|operating_files|operating_figures|table_files|table_sheets"
+    r"|expense_note_lines"
     r"|plain)\b"
 )
 SAVED_METRIC_TABLE = re.compile(r"\bsaved_metric(?:s|_operands)\b")

@@ -282,6 +282,8 @@ notes AS (
     FROM figures WHERE ebitda_note IS NOT NULL
     UNION ALL
     SELECT period, scope, metric, 4, note FROM restatement_notes
+    UNION ALL
+    SELECT period, scope, unnest(['ebitda', 'ebitda_margin']), 5, note FROM ebitda_basis_notes
 )
 SELECT period, scope, metric, string_agg(note, '; ' ORDER BY place) AS note
 FROM notes

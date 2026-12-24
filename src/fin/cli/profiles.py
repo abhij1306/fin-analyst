@@ -84,6 +84,8 @@ def profile_propose(
         raise typer.BadParameter("--from maps one file")
     if as_on is not None and not paths:
         raise typer.BadParameter("--as-on needs the files it dates")
+    if kind is not None and kind not in KINDS:
+        raise typer.BadParameter(f"--kind takes {' or '.join(KINDS)}")
     kept: dict[str, object] = {}
     result = services.propose(
         data_dir(), company, paths or [], kind, source, name, via="cli",

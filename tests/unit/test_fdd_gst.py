@@ -384,3 +384,23 @@ def test_a_return_rcm_liability_with_no_rcm_ledger_is_a_return_only_line(loaded:
         ("2024-05 rcm_liability", "left_only", 18000, None)
     ]
     assert "the books have no RCM ledger" in odd[0]["note"]
+
+
+def test_the_net_gst_payable_ledger_is_a_settlement_not_output_tax(root: Path) -> None:
+    before = odd(recon(root, "gstr3b_vs_books"))
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO ledger_accounts (ledger, status, run_id, changed_at) "
+            "VALUES ('GST Payable (Net)', 'pending', 'r0', now())"
+        )
+        con.execute(
+            'INSERT INTO ledger_entries (file_id, sheet, "row", ledger, entry_date, debit, '
+            "credit, run_id) SELECT file_id, 'Net', 1, 'GST Payable (Net)', DATE '2024-05-31', 0, "
+            "500000, 'r0' FROM source_files WHERE kind = 'ledger_vouchers'"
+        )
+    proposal = {"ledger": "GST Payable (Net)", "class": "gst_settlement"}
+    tax_ledgers.propose(run(root), "acme", [proposal | {"confidence": 0.9, "reason": "net"}])
+    [waiting] = tax_ledgers.list_rows(run(root), "acme", open_only=True)
+    tax_ledgers.confirm(run(root), "acme", [waiting["tax_ledger_id"]], actor=USER)
+
+    assert odd(recon(root, "gstr3b_vs_books")) == before

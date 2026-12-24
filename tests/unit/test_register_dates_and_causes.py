@@ -124,7 +124,7 @@ def test_a_register_without_purchase_ids_calls_no_sale_unmatched(con: Any) -> No
 
     assert (line["key"], line["note"]) == (
         "not tested",
-        "not tested: the sales register gives no Purchase Id",
+        "not tested: no Purchase Id on the sales and no purchase names a sales invoice",
     )
 
 

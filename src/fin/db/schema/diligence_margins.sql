@@ -5,31 +5,32 @@ CREATE MACRO paise_rupees(p) AS CAST(CAST(p AS DECIMAL(38, 0)) * CAST(0.01 AS DE
 
 CREATE VIEW sales_purchase_match AS
 WITH purchases AS (
-    SELECT r.purchase_id, CAST(sum(r.amount_inr) AS DECIMAL(38, 2)) AS purchase_cost,
+    SELECT k.link, CAST(sum(r.amount_inr) AS DECIMAL(38, 2)) AS purchase_cost,
         CAST(count(*) AS INTEGER) AS purchase_lines, min(r.invoice_date) AS purchase_date
-    FROM register_lines r
-    JOIN source_files f ON f.file_id = r.file_id AND f.status = 'loaded'
-    WHERE r.kind = 'purchase' AND r.purchase_id IS NOT NULL
-        AND f.engagement_id = (SELECT max(engagement_id) FROM engagement)
-    GROUP BY r.purchase_id
+    FROM register_links k
+    JOIN register_lines r ON r.file_id = k.file_id AND r.sheet = k.sheet AND r."row" = k."row"
+    WHERE k.side = 'purchase'
+    GROUP BY k.link
 ),
 sales AS (
     SELECT
-        engagement_id, file_id, file_name, sheet, "row", period, basis, customer, invoice_no, product, purchase_id,
-        amount_inr, segment, class, class_status
-    FROM sales_lines
+        s.engagement_id, s.file_id, s.file_name, s.sheet, s."row", s.period, s.basis, s.customer, s.invoice_no,
+        s.product, s.purchase_id, s.amount_inr, s.segment, s.class, s.class_status, k.link, k.linked_by
+    FROM sales_lines s
+    LEFT JOIN register_links k
+        ON k.side = 'sales' AND k.file_id = s.file_id AND k.sheet = s.sheet AND k."row" = s."row"
 ),
 shared AS (
     SELECT
-        s.file_id, s.sheet, s."row", s.purchase_id, p.purchase_cost, p.purchase_lines, p.purchase_date,
+        s.file_id, s.sheet, s."row", s.link, p.purchase_cost, p.purchase_lines, p.purchase_date,
         CAST(count(*) OVER whole AS INTEGER) AS sharing_lines,
         sum(to_paise(s.amount_inr)) OVER whole AS total_paise,
         sum(to_paise(s.amount_inr)) OVER upto AS upto_paise,
         row_number() OVER upto AS upto_no
     FROM sales s
-    JOIN purchases p ON p.purchase_id = s.purchase_id
-    WINDOW whole AS (PARTITION BY s.purchase_id),
-        upto AS (PARTITION BY s.purchase_id ORDER BY s.file_id, s.sheet, s."row" ROWS UNBOUNDED PRECEDING)
+    JOIN purchases p ON p.link = s.link
+    WINDOW whole AS (PARTITION BY s.link),
+        upto AS (PARTITION BY s.link ORDER BY s.file_id, s.sheet, s."row" ROWS UNBOUNDED PRECEDING)
 ),
 cumulative AS (
     SELECT
@@ -43,7 +44,7 @@ cumulative AS (
 costs AS (
     SELECT
         file_id, sheet, "row", purchase_cost, purchase_lines, purchase_date, sharing_lines,
-        paise_rupees(cost_upto - coalesce(lag(cost_upto) OVER (PARTITION BY purchase_id ORDER BY upto_no), 0))
+        paise_rupees(cost_upto - coalesce(lag(cost_upto) OVER (PARTITION BY link ORDER BY upto_no), 0))
             AS cost_share
     FROM cumulative
 )
@@ -129,10 +130,10 @@ steps AS (
     SELECT
         p.engagement_id, p.period, p.basis, 1 AS step, 'transaction_margin' AS name,
         r.revenue, r.cost,
-        'sales and purchase registers: core sales lines matched to purchases by Purchase Id' AS source,
+        'sales and purchase registers: core sales lines matched to their purchases' AS source,
         CASE
             WHEN r.lines IS NULL THEN 'no core sales register line in the period'
-            WHEN r.revenue IS NULL THEN 'no core sales line is matched to a purchase by Purchase Id'
+            WHEN r.revenue IS NULL THEN 'no core sales line is matched to a purchase'
         END AS note,
         evidence_class(r.revenue IS NOT NULL, p.basis, NULL) AS class
     FROM periods p

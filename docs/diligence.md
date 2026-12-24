@@ -30,7 +30,8 @@ and mapping tables are refused by `fin sql --write` (E806; nothing runs and the 
   the rule `adjustment_categories`: a revenue effect, a cost effect and the EBITDA effect `amount`, which must equal revenue
   effect minus cost effect; optionally a dictionary account, and `from_account` with `moved_amount` for a
   reclassification between cost accounts; and evidence (a query, a finding or a source reference). It goes proposed,
-  then accepted or rejected. An invalid adjustment is E804.
+  then accepted or rejected; an accepted one the user withdraws (`fin adjust withdraw --reason`) is rejected with that
+  reason and leaves adjusted EBITDA. An invalid adjustment is E804.
 - A reclassification with revenue and cost effects of the same size has no EBITDA effect and changes the margin on
   adjusted revenue; one between two cost accounts has no effect on any total.
 - **Walk sheet** (`fin adjust import <co> <file> [--sheet]`): one proposed adjustment per row
@@ -77,7 +78,7 @@ approved. `fin gate status` says which input changed; it prints the checks that 
 checked in the same transaction as its change.
 
 **Gates off for a test data folder** (owner, 2026-11-29): `config.toml [diligence] gates = "off"` lets every command that
-needs an approved gate run without one (`fin adjust accept|reject`, `fin recast run`,
+needs an approved gate run without one (`fin adjust accept|reject|withdraw`, `fin recast run`,
 `fin engagement close`). The default, and a file without the
 key, is `"on"`; any other value is E002. The checklists, states and reopen rules are computed as before,
 `fin gate approve` works as before (E802 included), and nothing is recorded as approved by the setting, so turning it
@@ -99,7 +100,7 @@ the deal page, the report (above the gate table),
   accountant: raise it, approve it, and `fin query answer` records the user's explanation without the query being
   sent. Inputs: each query's id, wording and whether it is a draft, and what each latest run compared with the lines
   that need a query, so a new or edited query or changed data reopens it, while running again on unchanged data, or
-  sending, answering or closing a query, does not (G1 and G3 likewise). Unlocks `fin adjust accept|reject`.
+  sending, answering or closing a query, does not (G1 and G3 likewise). Unlocks `fin adjust accept|reject|withdraw`.
 - **G3 Recast**: once a sales register is loaded, for every annual period the recast ran on current data, every
   invoice at or above the threshold that needs service dates and has none is in a query, and the period's recast
   difference has a proposed or decided `recast` adjustment. No dates are needed when the register has none at all,
@@ -327,15 +328,18 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   names the ledgers left out (provident fund, bonus, gratuity, overtime) with their amounts. An employee with a blank CTC (or gross, when that is the measure) makes the payroll figure
   unknown, so the line is `not_reconciled` naming the rows, never compared as 0.
 - `sales_vs_purchases` (not a G2 input): every core sales line of the period against the purchases
-  it resold, matched by Purchase Id (view `sales_purchase_match`). A purchase (its Purchase Id's lines added up) is
+  it resold (view `sales_purchase_match`), matched by Purchase Id, else by the sales invoice the purchase line names
+  (its mapped `reference`; view `register_links`): the invoice's lines of the same product when every purchase naming it
+  has one, else all of them, never an own service's; a number with no letter needs the same product, and an invoice
+  number two customers or two years share is not used. A purchase (the lines of one link added up) is
   counted once; on several sales lines it is shared over them in proportion to their Amount in Rs, each share rounded
   once on the running total so the shares add up to the purchase, and each line names its share. Lines: `coverage`
   "matched sales" (core sales against matched sales; the note gives the coverage and the transaction margin) and
   "no purchase: <class>" per revenue class (own services expect none; a product with no class is not known);
   `match` per matched sales line (left sales, right its purchase cost, the difference is its transaction margin;
   never queried); `invoice` per resale or hardware invoice with no purchase (no Purchase Id, or one on no purchase
-  line), `left_only`, for `fin query raise --items` at or above the threshold. E840 without a purchase register or a
-  core sales line in the period. A register with no Purchase Id in the period (a manufacturer's) has one line, "not
+  line, and no purchase names it), `left_only`, for `fin query raise --items` at or above the threshold. E840 without a purchase register or a
+  core sales line in the period. A period with no Purchase Id and no purchase naming its invoices (a manufacturer's) has one line, "not
   tested".
 - The bank, recast, walkthrough, cut-off, orderbook, GST and related-party reconciliations are described with their
   sources below and in [fdd.md](fdd.md).
@@ -384,7 +388,9 @@ It proposes one `recast` adjustment per period for the difference (account `reve
 `service_recast FY25 (recon #n)`): the revenue effect, as cost effect the matched purchase cost
 (`sales_purchase_match`) of the same lines spread over the same dates (level `cost`), and the EBITDA effect, revenue
 less cost. Its description says what it cannot know: the share of the revenue moved with no matched purchase, for
-which no cost moves; in the register's first year, that revenue billed the year before is missing, so the reduction is
+which no cost moves (when more than 5% of it is not confirmed as an own service, the amount is said and the adjustment is
+not ready to accept: E805 until the purchases are loaded or the products classed and the recast runs again, or the user
+rejects it); in the register's first year, that revenue billed the year before is missing, so the reduction is
 overstated (`fin requests list` asks for that year's register: load it and run again); and a register more than 1%
 from the reported revenue, as the adjustment applies to reported EBITDA. Running again replaces a stale proposal of its own (rejected,
 "superseded by recast run #n") and never overrides an accepted or user-rejected one. While G2 is not approved it replaces nothing (a replacement is
@@ -640,10 +646,12 @@ invoices in theirs, a matched group in its receipts' period; `as_of` is the peri
 
 Views to query, with no command: `bank_borrowings` (owed at the end, daily average and peak per account and period, over
 the days the statements cover), `payments_after_year_end` (paid to each vendor in the 15 days before and after),
-`vendor_prices` (a vendor's items at the other vendors' rates), `gst_credit_by_supplier` (booked invoices not in GSTR-2B,
-for the months whose return is loaded), and `stock_age` (closing stock held since before the period, first in first out,
-when the file gives the inward quantity; the file's own value over one and two years and last issue date when its
-profile maps them; else blank). Their `note` says what is not covered or not known.
+`vendor_prices` (a vendor's items at the other vendors' rates; per item, with the same `difference`,
+`related_party_pricing`), `gst_credit_by_supplier` (booked invoices not in GSTR-2B, for the months whose return is
+loaded; from supplier totals, what is booked above them; a period with no 2B is one row whose `note` says it is not
+known), and `stock_age` (closing stock held since before the period, first in first out, when the file gives the inward
+quantity; the file's own value over one and two years and last issue date when its profile maps them; else blank).
+Their `note` says what is not covered or not known.
 
 `fin reconcile <co> bank_vs_tb` compares each INR account's closing balance on a period's last day with its own ledger
 in the trial balance, one line per account: the ledger bank_vs_ledger pairs it with, else the one the rule

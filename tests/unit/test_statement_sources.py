@@ -8,15 +8,20 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import Workbook
 
 from fin.audit.errors import SourceChoiceRefused
 from fin.audit.logger import Run
 from fin.basis import document_list, set_basis
 from fin.db.conn import connect, transaction
+from fin.db.rows import insert_rows
 from fin.db.schema import ensure_database
 from fin.documents import delete_document
 from fin.findings import accept, check_document, format_finding, list_findings
 from fin.paths import company_db_path
+from fin.plain.expense_notes import lines
+from fin.plain.load import load_table
+from fin.plain.read import Column, Sheet
 from fin.query.run import query
 from fin.report.data import FINDINGS_SQL
 from fin.statement_sources import format_case, list_sources, use_document
@@ -402,3 +407,68 @@ def test_an_answer_names_the_held_document_that_covers_its_period(
         if flagged
         else None
     )
+
+
+def note_sheet(heading: str) -> Sheet:
+    grid = [
+        [heading, None, None],
+        ["Channel finance charges", 6, 5],
+        ["Total", 9, 8],
+        ["Channel finance charges", 1, 1],
+    ]
+    names = [Column(name, "", "VARCHAR") for name in "abc"]
+    return Sheet("Notes", 0, names, list(enumerate(grid, 100)))
+
+
+def test_a_cost_under_other_expenses_in_one_year_and_finance_costs_in_the_next_is_said(
+    root: Path,
+) -> None:
+    load(root, 1, "2024-03-31", None, {"FY24": ORIGINAL})
+    load(root, 2, "2025-03-31", None, {"FY25": ORIGINAL})
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        for n, heading in ((1, "23. Other expenses"), (2, "Note 22: Finance costs")):
+            noted = [[n, f"sha{n}", "Notes", *x] for x in lines(note_sheet(heading))]
+            insert_rows(con, "expense_note_lines", noted)
+
+    notes = dict(rows(root, "SELECT period, note FROM metrics WHERE metric = 'ebitda'"))
+
+    assert notes == {
+        "FY24": "not like for like: 'Channel finance charges' (6 as filed, fs1.xlsx Notes!101) is "
+        "in other expenses, but in finance cost in FY25",
+        "FY25": None,
+    }
+
+
+def test_the_notes_of_a_loaded_workbook_keep_their_heading_and_their_years(
+    root: Path, tmp_path: Path
+) -> None:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for row in (
+        ["23. Other expenses", 2025, 2024],
+        ["Payments to auditors"],
+        ["Audit fee", None, 5],
+        ["Rent", 7, 6],
+        ["Total", 7, 11],
+        ["Office rent", 1, 1],
+        [24, "Finance costs"],
+        [None, "Particulars", "31 March 2025", "31 March 2024"],
+        [None, "Bank charges", 3, 4],
+        [25, "Depreciation"],
+        [None, "Buildings", 8, 9],
+    ):
+        sheet.append(row)
+    path = tmp_path / "notes.xlsx"
+    book.save(path)
+
+    load_table(Run("ingest", {}, root), "acme", path)
+
+    filed = "SELECT account, label, place, filed FROM expense_note_lines ORDER BY source_row, place"
+    assert rows(root, filed) == [
+        ("other_expenses", "Audit fee", 2, "5"),
+        ("other_expenses", "Rent", 1, "7"),
+        ("other_expenses", "Rent", 2, "6"),
+        ("finance_cost", "Bank charges", 1, "3"),
+        ("finance_cost", "Bank charges", 2, "4"),
+    ]

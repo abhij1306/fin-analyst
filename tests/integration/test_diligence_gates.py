@@ -129,7 +129,7 @@ def test_gates_unlock_in_order_and_reopen_when_data_changes(root: Path, audit_qu
         '<ids> --reason "..."`)\n'
         "    pass: nothing was reconciled: no register, bank statement or Ledger Vouchers with "
         "another source to compare them with are loaded\n"
-        "    unlocks: `fin adjust accept|reject`\n"
+        "    unlocks: `fin adjust accept|reject|withdraw`\n"
         "G3 Recast: open; 1 of 1 checks pass\n"
         "    pass: no sales register loaded: nothing to recast\n"
         "    unlocks: `fin engagement close`\n"

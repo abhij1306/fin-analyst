@@ -13,6 +13,7 @@ from typing import Any
 import duckdb
 
 from fin.audit.errors import VisibilityUnavailable
+from fin.db.rows import fetch_dicts
 from fin.diligence import inquiries, netdebt, provisions
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.disclosures.data import section_data
@@ -33,6 +34,20 @@ FDD_FIGURES: dict[str, tuple[str, str, str]] = {
 _NET_DEBT = {"net_debt": "net_debt", "net_debt_cash": "cash", "net_debt_debt": "debt",
              "net_debt_debt_like": "debt_like"}  # fmt: skip
 
+STOCK_AGE_SQL = """
+SELECT period, count(*) AS items, CAST(sum(closing_value) AS DECIMAL(20, 2)) AS closing_value,
+    CAST(sum(aged_over_1_year) AS DECIMAL(20, 2)) AS over_1_year,
+    CAST(sum(aged_over_2_years) AS DECIMAL(20, 2)) AS over_2_years,
+    CAST(sum(value_from_before) AS DECIMAL(20, 2)) AS from_before,
+    count(*) FILTER (aged_over_1_year IS NULL AND value_from_before IS NULL) AS not_aged,
+    count(*) FILTER (aged_over_1_year > closing_value) AS above_value
+FROM stock_age GROUP BY period ORDER BY period
+"""
+BORROWINGS_SQL = """
+SELECT period, account, covered_from, covered_to, owed_at_end, average_owed, peak_owed
+FROM bank_borrowings ORDER BY period, account
+"""
+
 
 def collect(
     con: duckdb.DuckDBPyConnection, root: Path, company: str, scope: str, drafts: bool = False
@@ -47,6 +62,8 @@ def collect(
     data["drafts"] = drafts
     data["fdd_findings"] = findings.collect(con, engagement_id, drafts)
     data["net_debt"] = netdebt.collect(con)
+    data["stock_age"] = fetch_dicts(con, STOCK_AGE_SQL)
+    data["borrowings"] = fetch_dicts(con, BORROWINGS_SQL)
     data["provisions"] = provisions.collect(con, gratuity)
     data["tax"] = tax_data.collect(con)
     data["qoe_checks"] = qoe_checks.collect(con, rules, scope)

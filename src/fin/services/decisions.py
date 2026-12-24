@@ -31,7 +31,11 @@ QUERY_COMMANDS = {
     "closed": "query close",
     "withdrawn": "query withdraw",
 }
-ADJUSTMENT_COMMANDS = {"accepted": "adjust accept", "rejected": "adjust reject"}
+ADJUSTMENT_COMMANDS = {
+    "accepted": "adjust accept",
+    "rejected": "adjust reject",
+    "withdrawn": "adjust withdraw",
+}
 
 
 def _back_up(run: Run, company: str, *, dictionary: bool = False) -> None:
@@ -236,22 +240,25 @@ def withdraw_stale(root: Path, company: str, *, via: str, actor: str, reason: st
 def decide_adjustments(
     root: Path,
     company: str,
-    ids: list[int],
+    ids: Ids,
     target: str,
     *,
     via: str,
     actor: str,
     reason: str | None = None,
 ) -> ActionResult:
-    """`fin adjust accept|reject`: `target` is "accepted" or "rejected" (with the reason)."""
+    """`fin adjust accept|reject|withdraw`: `target` is a key of ADJUSTMENT_COMMANDS; a rejection
+    and a withdrawal carry the user's reason."""
 
     def body(run: Run) -> list[str]:
-        rows = adjustments.decide(run, company, ids, target, reason)
+        waiting = adjustments.list_adjustments(run, company, adjustments.DECIDED_FROM[target])
+        picked = chosen(ids, [row["adj_id"] for row in waiting], DiligenceChangeRefused)
+        rows = adjustments.decide(run, company, picked, target, reason)
         return [adjustments.format_adjustment(row) for row in rows]
 
     args: dict[str, Any] = {
         "company": company,
-        "ids": ids,
+        "ids": logged(ids),
         "reason": reason,
         "via": via,
         "actor": actor,
