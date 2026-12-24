@@ -182,7 +182,9 @@ WHERE i.status = 'included';
 CREATE VIEW nwc_monthly AS
 WITH counts AS (
     SELECT period, count(*) FILTER (WHERE status = 'included') AS ledgers_included,
-        count(*) FILTER (WHERE status = 'excluded') AS ledgers_excluded
+        count(*) FILTER (WHERE status = 'excluded') AS ledgers_excluded,
+        coalesce(list(DISTINCT component)
+            FILTER (WHERE status = 'excluded' AND NOT starts_with(reason, 'counted in net debt')), []) AS not_followed
     FROM nwc_monthly_ledgers GROUP BY period
 )
 SELECT
@@ -196,7 +198,8 @@ SELECT
         AS trade_payables,
     CAST(sum(l.balance) FILTER (WHERE l.component = 'other_current_liabilities') AS DECIMAL(38, 2))
         AS other_current_liabilities,
-    nwc_missing(coalesce(list(l.component) FILTER (WHERE l.component IS NOT NULL), []), any_value(n.components))
+    nwc_missing(coalesce(list(l.component) FILTER (WHERE l.component IS NOT NULL), []),
+        list_filter(any_value(n.components), lambda x: NOT list_contains(c.not_followed, x)))
         AS missing_components,
     CASE WHEN missing_components IS NULL THEN CAST(sum(l.balance * l.nwc_sign) AS DECIMAL(38, 2)) END
         AS net_working_capital,
@@ -205,7 +208,7 @@ SELECT
 FROM nwc_monthly_lines l
 JOIN counts c ON c.period = l.period
 LEFT JOIN nwc_absent n ON n.period = l.period
-GROUP BY l.engagement_id, l.period, l.month_end, c.ledgers_included, c.ledgers_excluded;
+GROUP BY l.engagement_id, l.period, l.month_end, c.ledgers_included, c.ledgers_excluded, c.not_followed;
 
 CREATE VIEW nwc_series AS
 SELECT

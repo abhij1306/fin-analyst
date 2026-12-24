@@ -199,12 +199,14 @@ class _Face:
         elif self.statement == "cash_flow":
             self.complete |= _CASH_END.search(label) is not None
         elif self.statement == "balance_sheet" and label.startswith("total"):
-            self.complete |= figures in self.totals or (label == "total assets" and self.sources)
+            both = self.names("asset") and self.names("liabilit")
+            self.complete |= (figures in self.totals and both) or (
+                label == "total assets" and self.names("liabilit", "equity")
+            )
             self.totals.append(figures)
 
-    @property
-    def sources(self) -> bool:
-        return any("liabilities" in line and "equity" in line for line in self.lines)
+    def names(self, *words: str) -> bool:
+        return any(all(word in line for word in words) for line in self.lines)
 
     def notes_begin(self, text: str) -> bool:
         text = " ".join(text.lower().split())

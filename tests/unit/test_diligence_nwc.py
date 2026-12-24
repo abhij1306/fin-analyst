@@ -89,6 +89,20 @@ def test_a_ledger_that_does_not_tie_is_left_out_with_its_reason(root: Path) -> N
     assert month[-1][2] > 0
 
 
+def test_stock_nil_at_the_year_end_is_missing_in_a_month_when_its_ledger_does_not_tie(
+    root: Path, tmp_path: Path
+) -> None:
+    copy = Path(shutil.copytree(root, tmp_path / "data"))
+    monthly = "SELECT DISTINCT missing_components FROM nwc_monthly WHERE period = 'FY25'"
+    assert rows(copy, monthly) == [(None,)]
+    with connect(company_db_path(copy, "acme"), write=True) as con:
+        con.execute(
+            "UPDATE ledger_accounts SET account = 'inventories' WHERE ledger = ?", [VENDORS[0]]
+        )
+        con.execute("UPDATE recon_items SET kind = 'difference' WHERE key = ?", [VENDORS[0]])
+    assert rows(copy, monthly) == [("inventories",)]
+
+
 def test_a_reconciliation_that_ran_on_other_files_is_not_used(root: Path, tmp_path: Path) -> None:
     copy = Path(shutil.copytree(root, tmp_path / "data"))
     with connect(company_db_path(copy, "acme"), write=True) as con:

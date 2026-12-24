@@ -167,6 +167,11 @@ def test_metrics_say_which_lines_a_restatement_moved_and_growth_is_not_like_for_
     )
     assert "revenue_growth" not in notes(root, "FY25")
 
+    use_document(
+        Run("sources", {}, root), "acme", ("revenue", "FY24", "standalone"), 2, "x", actor="user"
+    )
+    assert notes(root, "FY24").keys().isdisjoint({"ebitda", "revenue_growth"})
+
 
 def test_the_lines_only_the_other_document_has_are_named(root: Path) -> None:
     restate(root, "audited", "audited")

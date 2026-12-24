@@ -415,6 +415,25 @@ def test_the_notes_under_a_statement_on_its_sheet_are_not_lines_of_it(
     assert found.held == []
 
 
+def test_equal_asset_subtotals_do_not_end_a_balance_sheet(tmp_path: Path) -> None:
+    assets = [
+        ["1. Non-current assets"], ["Property, plant and equipment", 50.0],
+        ["Total non-current assets", 50.0], ["2. Current assets"], ["Inventories", 50.0],
+        ["Total current assets", 50.0], ["Total assets", 100.0],
+    ]  # fmt: skip
+    sources = [
+        ["3. Equity and liabilities"], ["Share capital", 100.0],
+        ["Total equity and liabilities", 100.0],
+    ]  # fmt: skip
+    head = [["Balance Sheet"], UNIT, ["Particulars", "31-Mar-2025"]]
+    found = read(tmp_path, {"BS": [*head, *assets, *sources]})
+    assert [label for _, label in cells(found)][-2:] == [
+        "Share capital",
+        "Total equity and liabilities",
+    ]
+    assert found.skipped_sheets == []
+
+
 def test_a_half_year_profit_and_loss_above_the_balance_sheet_is_read(tmp_path: Path) -> None:
     title = ["Balance Sheet and P&L for the half year ended 30-Sep-2025"]
     pnl = [row[:2] for row in PNL]

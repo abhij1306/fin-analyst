@@ -45,7 +45,7 @@ def test_init_creates_data_folder_config_and_shared_databases(data_root: Path) -
         "created  config.toml",
         "created  shared/audit.duckdb",
         "created  shared/dictionary.duckdb",
-        "dictionary: 190 accounts and 773 label mappings added from templates/dictionary",
+        "dictionary: 191 accounts and 991 label mappings added from templates/dictionary",
         f"data folder {data_root}: 11 created, 0 already present",
     ]
 

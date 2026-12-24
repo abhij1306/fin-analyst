@@ -55,7 +55,13 @@ WITH excluded AS (
     SELECT split_part(item, ':', 1) AS account, CASE split_part(item, ':', 2) WHEN 'income' THEN -1 ELSE 1 END AS sign
     FROM (SELECT unnest(string_split(rule_value('ebitda_excludes'), ',')) AS item)
 ),
-lines AS MATERIALIZED (SELECT * FROM restated_lines),
+lines AS MATERIALIZED (
+    SELECT l.*, EXISTS (
+        SELECT 1 FROM current_facts c
+        WHERE c.account = l.account AND c.period = l.period AND c.scope = l.scope AND c.doc_id <> l.doc_id
+    ) AS chosen_elsewhere
+    FROM restated_lines l
+),
 moved AS (
     SELECT period, scope,
         string_agg(moved(account, first_value, value), ', '
@@ -66,24 +72,32 @@ moved AS (
 ),
 earned AS (
     SELECT r.period, r.scope, r.doc_id, r.file_name, r.finding_id, x.doc_id = r.doc_id AS restated,
-        coalesce(max(x.value) FILTER (WHERE x.account = 'profit_before_exceptional_items'),
-            max(x.value) FILTER (WHERE x.account = 'pbt')) + sum(coalesce(x.value * e.sign, 0)) AS ebitda
+        CASE
+            WHEN coalesce(bool_or(x.account IN ('exceptional_items', 'extraordinary_items') AND x.value <> 0), false)
+                THEN max(x.value) FILTER (WHERE x.account = 'profit_before_exceptional_items')
+                    + coalesce(max(x.value) FILTER (WHERE x.account = 'share_of_associates_jv'), 0)
+            ELSE max(x.value) FILTER (WHERE x.account = 'pbt')
+        END + sum(coalesce(x.value * e.sign, 0)) AS ebitda
     FROM restated r
     JOIN document_facts x ON x.doc_id IN (r.doc_id, r.first_doc_id) AND x.period = r.period AND x.scope = r.scope
     LEFT JOIN excluded e ON e.account = x.account
     WHERE r.statement = 'profit_and_loss' AND x.statement = r.statement
     GROUP BY ALL
 )
-SELECT period, scope, account AS figure, doc_id, file_name, finding_id, first_value, value,
+SELECT statement, period, scope, account AS figure, doc_id, file_name, finding_id, first_value, value,
     moved(account, first_value, value) AS what
 FROM lines
-WHERE account IN ('revenue', 'pat', 'total_assets', 'total_equity')
+WHERE account IN ('revenue', 'pat', 'total_assets', 'total_equity') AND NOT chosen_elsewhere
 UNION ALL
-SELECT n.period, n.scope, 'ebitda', n.doc_id, n.file_name, n.finding_id, f.ebitda, n.ebitda, m.what
+SELECT 'profit_and_loss', n.period, n.scope, 'ebitda', n.doc_id, n.file_name, n.finding_id, f.ebitda, n.ebitda, m.what
 FROM earned n
 JOIN earned f ON f.period = n.period AND f.scope = n.scope AND NOT f.restated
 JOIN moved m ON m.period = n.period AND m.scope = n.scope
-WHERE n.restated AND abs(n.ebitda - f.ebitda) > (SELECT CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)));
+WHERE n.restated AND abs(n.ebitda - f.ebitda) > (SELECT CAST(rule_value('tolerance_cross_document') AS DECIMAL(20, 2)))
+    AND NOT EXISTS (
+        SELECT 1 FROM lines l
+        WHERE l.chosen_elsewhere AND l.statement = 'profit_and_loss' AND l.period = n.period AND l.scope = n.scope
+    );
 
 CREATE VIEW restatement_notes AS
 WITH figures AS MATERIALIZED (SELECT * FROM restated_figures),
@@ -92,11 +106,13 @@ spans(metric, figure, years) AS (
     UNION ALL
     SELECT metric, account, n FROM cagr_metrics
 ),
-used AS (SELECT DISTINCT period, scope, doc_id FROM statement_documents WHERE place = 1),
+used AS (SELECT statement, period, scope, doc_id FROM statement_documents WHERE place = 1),
 changed AS (
     SELECT f.*, y.period_end FROM figures f JOIN fiscal_periods y ON y.period = f.period
     WHERE NOT EXISTS (
-        SELECT 1 FROM used b WHERE b.period = prior_period(f.period) AND b.scope = f.scope AND b.doc_id = f.doc_id
+        SELECT 1 FROM used b
+        WHERE b.statement = f.statement AND b.period = prior_period(f.period) AND b.scope = f.scope
+            AND b.doc_id = f.doc_id
     )
 )
 SELECT period, scope, 'ebitda' AS metric,
