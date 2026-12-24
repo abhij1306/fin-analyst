@@ -12,7 +12,8 @@ difference = register - books. Three levels, in this order:
   roll-up, listed;
 - invoice: the line a query can be raised on, an invoice with its voucher, or one posting with the
   invoices it adds up (`postings.py` has the rules). An invoice only in the register is left_only,
-  a voucher only in the books is right_only; more than LINES of them are one `total` line.
+  a voucher only in the books is right_only; when they are more than LINES, those below the query
+  threshold are one `total` line, queried when either side's amounts, without their signs, reach it.
 
 An invoice found on a ledger of another account (scrap in other income, job work in other expenses)
 is compared there and counts on the books' side; one `account` line then gives the register against
@@ -189,24 +190,30 @@ def _totals(items: list[tuple[str, Decimal, tuple[str, str]]]) -> dict[str, list
     return out
 
 
-def _few(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The invoice lines, those on one side only as one line when they are more than LINES."""
+def _few(lines: list[dict[str, Any]], threshold: Decimal) -> list[dict[str, Any]]:
+    """The invoice lines; when those on one side only are more than LINES, the ones below the
+    threshold as one line, which needs a query when the amounts of a side, without their signs,
+    add up to the threshold (its net difference would hide them)."""
     alone = [x for x in lines if x["kind"] in ("left_only", "right_only")]
-    if len(alone) <= LINES:
+    small = [x for x in alone if abs(x["difference"]) < threshold]
+    if len(alone) <= LINES or not small:
         return lines
-    sides = {}
+    sides, gross = {}, ZERO
     for side in ("left", "right"):
-        mine = [x for x in alone if x["kind"] == f"{side}_only"]
+        mine = [x for x in small if x["kind"] == f"{side}_only"]
+        gross = max(gross, sum((abs(x["difference"]) for x in mine), ZERO))
         total = sum((x[f"{side}_amount"] for x in mine), ZERO) if mine else None
         sides[side] = (len(mine), total, mine[0][f"{side}_source"] if mine else None)
     (left, a, source_a), (right, b, source_b) = sides["left"], sides["right"]
     note = (
-        f"{left} invoices with no voucher and {right} vouchers with no invoice, added up; the "
-        "month and party lines show where"
+        f"{left} invoices with no voucher and {right} vouchers with no invoice, each below the "
+        "threshold, added up; the month and party lines show where"
     )
     kind = "difference" if left and right else None
     line = make_line("total", UNPAIRED, a, b, source_a, source_b, kind=kind, note=note)
-    return [x for x in lines if x["kind"] not in ("left_only", "right_only")] + [line]
+    line["needs_query"] = gross >= threshold
+    added = {id(x) for x in small}
+    return [*(x for x in lines if id(x) not in added), line]
 
 
 def _elsewhere(spec: Spec, register: list[Doc], books: list[Doc]) -> list[dict[str, Any]]:
@@ -261,7 +268,11 @@ def compute(
     )  # fmt: skip
     rollups = [*_rollup("month", *months), *_rollup("party", *parties)]
     return Computed(
-        [*_elsewhere(spec, register, books), *rollups, *_few(invoices)],
+        [
+            *_elsewhere(spec, register, books),
+            *rollups,
+            *_few(invoices, values.query_threshold(con)),
+        ],
         first_file,
         voucher[0],
         unconfirmed_blocks(con, voucher[0]),

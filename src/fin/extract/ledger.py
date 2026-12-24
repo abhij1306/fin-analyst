@@ -48,7 +48,7 @@ from fin.extract.units import rupees_per_unit, source_figure, to_rupees, unit_in
 from fin.ingest_read import GivenUnit
 from fin.unread import Unreadable, note
 
-SIDED = {"trial_balance": ("balance",), "bank": ("amount", "balance")}
+SIDED = {"trial_balance": ("balance", "opening"), "bank": ("amount", "balance")}
 SIDE_FORMAT = re.compile(r"\b(dr|cr)\W*$", re.I)
 SIDE_WORDS = {"cr": "cr", "c": "cr", "credit": "cr", "deposit": "cr",
               "dr": "dr", "d": "dr", "debit": "dr", "withdrawal": "dr"}  # fmt: skip

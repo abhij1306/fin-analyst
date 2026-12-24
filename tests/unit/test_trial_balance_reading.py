@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
 
 from fin.actor import USER
@@ -97,6 +97,18 @@ def test_a_group_with_a_balance_and_no_ledger_is_one_line_of_its_name(
     assert rows(root, "SELECT * FROM findings WHERE check_name = 'tb_unbalanced'") == []
 
 
+def test_groups_with_no_ledger_one_after_another_are_each_a_line(
+    root: Path, tmp_path: Path
+) -> None:
+    lines = [*NESTED]
+    lines[6:7] = [(SUB, ["Sundry Debtors", 600, None]), (SUB, ["Deposits", 300, None])]
+    load(root, write(tmp_path / "tb.xlsx", SIDES, lines))
+
+    found = rows(root, LEDGERS + " AND closing_debit > 0 ORDER BY row")
+    assert [line[0] for line in found] == ["Sundry Debtors", "Deposits"]
+    assert rows(root, CHECKS) == []
+
+
 def test_a_gap_no_last_ledger_explains_is_the_companys_and_a_finding(
     root: Path, tmp_path: Path
 ) -> None:
@@ -126,6 +138,30 @@ def test_a_dr_cr_column_gives_the_side(root: Path, tmp_path: Path) -> None:
     balances = "SELECT ledger, closing_debit, closing_credit FROM trial_balance ORDER BY row"
     assert rows(root, balances) == [("Cash", 500, 0), ("Share Capital", 0, 500)]
     assert rows(root, "SELECT * FROM findings WHERE finding = 'no_credit'") == []
+
+
+def openings(root: Path) -> list[tuple[Any, ...]]:
+    return rows(
+        root,
+        "SELECT ledger, opening_debit, opening_credit FROM trial_balance ORDER BY file_id, row",
+    )
+
+
+def test_one_opening_column_takes_its_side_from_the_format_and_keeps_nil(
+    root: Path, tmp_path: Path
+) -> None:
+    head = [["", "", ""], ["Particulars", "Opening Balance", "Closing Balance"]]
+    lines = [(LEDGER, ["Cash", 500, "500 Dr"]), (LEDGER, ["Capital", 500, "500 Cr"])]
+    path = write(tmp_path / "tb.xlsx", head, lines)
+    book = load_workbook(path)
+    book.worksheets[0]["B6"].number_format = '0.00" Cr"'
+    book.save(path)
+    load(root, path)
+    assert openings(root) == [("Cash", 500, 0), ("Capital", 0, 500)]
+
+    nil = [(kind, [name, 0, closing]) for kind, (name, _, closing) in lines]
+    load(root, write(tmp_path / "nil.xlsx", head, nil))
+    assert openings(root)[-2:] == [("Cash", 0, 0), ("Capital", 0, 0)]
 
 
 def test_opening_balances_are_the_start_of_the_movement(root: Path, tmp_path: Path) -> None:

@@ -297,7 +297,8 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   equals the party's invoices of its day, is compared with their sum. A ledger is a register party by its name or the
   register's code at its end ("Orchid [C1001]"). An invoice booked on another account's ledger (scrap in other income,
   job work in other expenses, a machine in fixed assets) is compared there, and one listed `account` line gives the
-  register against its own ledgers alone. More than 200 lines on one side only are one `total` line.
+  register against its own ledgers alone. Of more than 200 lines on one side only, those below the
+  threshold are one `total` line, which needs a query when a side's amounts, added up without their signs, reach the threshold.
 - `gl_vs_tb`: Ledger Vouchers movement against the trial balance, per ledger: closing less the opening balance it files
   (openings that are not the prior trial balance's closings are one listed line). When it files none, a balance sheet
   ledger starts from the prior trial balance, else from the one opening the Ledger Vouchers print for it, else it is
@@ -310,8 +311,8 @@ difference (stored empty, shown n/a, never counted as 0); a line with no rupee v
   years' stock are `not_reconciled`, both figures shown).
   The note says what is not in the comparison (credit notes, other operating income, unbilled or deferred revenue); fin
   works out none of it. When a few trial balance ledgers alone make up the sales difference to the rupee (scrap in other
-  income that the register holds, less incentives, accruals or claims in revenue that it does not), the comparison
-  allows for them and lists each as a `cause` line; the note keeps the reported figure and says they are inferred. Where
+  income that the register holds, less incentives, accruals or claims in revenue that it does not), each is a
+  `cause` line named in the note as inferred, for the user to check: the difference stays and is queried as any other. Where
   the register is above the reported figure, `cause` lines list what could explain it and is
   no larger than the difference: an invoice repeated for the same customer, product, quantity and amount within 7 days,
   bills booked after the year, and a vendor with no ledger in the trial balance or no GST on any line (an internal

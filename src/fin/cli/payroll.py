@@ -39,7 +39,7 @@ def confirm_unit(
         int | None,
         typer.Option(
             "--months",
-            min=2,
+            min=1,
             max=11,
             help="The user says amounts are the total of this many months (a part year's file).",
         ),

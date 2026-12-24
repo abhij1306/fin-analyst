@@ -152,11 +152,12 @@ def _settle_groups(rows: list[TbRow]) -> None:
     groups = [i for i, r in enumerate(rows) if r.row_type == "group"]
     if all(r.group is None for r in rows if r.row_type == "ledger"):
         return
+    printed = [r.row_type for r in rows]
     for i in reversed(groups):
         r = rows[i]
         if inside[i]:
             _move_out(rows, i, inside)
-        elif r.net and (i + 1 == len(rows) or rows[i + 1].row_type == "group"):
+        elif r.net and (i + 1 == len(rows) or printed[i + 1] == "group"):
             above = rows[r.group].name if r.group is not None else ""
             rows[i] = replace(r, row_type="ledger", filed_group=r.name, filed_parent=above)
 
@@ -228,7 +229,8 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
         if r.bold:
             stack.append((level, len(rows) - 1))
     _settle_groups(rows)
-    if "opening" in profile.columns.values() and not any(r.opening and r.opening[1] for r in rows):
+    debits, credits_ = (any(r.opening and r.opening[side] for r in rows) for side in (0, 1))
+    if "opening" in profile.columns.values() and debits and not credits_:
         rows = [replace(r, opening=None) for r in rows]
     _note_tb_shape(rows, file_name, total)
     if "balance" in profile.columns.values() and rows and not any(r.credit for r in rows):

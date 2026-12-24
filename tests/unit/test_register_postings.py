@@ -122,6 +122,20 @@ def test_a_reference_finds_the_voucher_on_a_ledger_of_another_account_too(
     assert (party["key"], party["kind"]) == ("VEND-1", "matched")
 
 
+def test_a_reference_printed_on_the_party_row_finds_the_voucher(
+    books: duckdb.DuckDBPyConnection,
+) -> None:
+    bill(books, 1, "B/71", date(2024, 4, 2), 1000, own="PV/1")
+    entry(books, 1, "Lotus Traders [V9]", 900, None, ("PU-1", "B/71", ""))
+    entry(books, 2, "Steel", -900, None, ("PU-1", "", ""))
+
+    found = lines(books, purchase_register_vs_gl)
+
+    assert {k: (x["kind"], x["difference"]) for k, x in found.items()} == {
+        "B/71": ("difference", D(100))
+    }
+
+
 def test_more_lines_alone_than_can_be_looked_at_are_one_line(
     books: duckdb.DuckDBPyConnection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -136,6 +150,29 @@ def test_more_lines_alone_than_can_be_looked_at_are_one_line(
     [line] = lines(books, sales_register_vs_gl, "total").values()
     assert (line["key"], line["difference"]) == ("not matched line by line", D(5))
     assert line["note"].startswith("4 invoices with no voucher and 1 vouchers with no invoice")
+
+
+def test_large_lines_stay_and_the_small_ones_are_judged_without_their_signs(
+    books: duckdb.DuckDBPyConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(registers, "LINES", 3)
+    for row, amount in enumerate((500000, 60000, 50000), start=1):
+        bill(books, row, f"ZP/{row}", date(2024, 4, row), amount)
+    for row, amount in enumerate((500000, 60000, 49000), start=1):
+        entry(books, row, "Sales - Parts", amount, "Someone else", (f"S-{row}", "", ""))
+
+    kept = lines(books, sales_register_vs_gl)
+    [total] = lines(books, sales_register_vs_gl, "total").values()
+
+    assert {k: x["difference"] for k, x in kept.items()} == {"ZP/1": D(500000), "S-1": D(-500000)}
+    assert (total["left_amount"], total["right_amount"], total["difference"]) == (
+        D(110000), D(109000), D(1000),
+    )  # fmt: skip
+    assert total["needs_query"]
+    books.execute("UPDATE register_lines SET amount_inr = 30000 WHERE amount_inr < 500000")
+    books.execute("UPDATE ledger_entries SET credit = 20000 WHERE credit < 500000")
+    [total] = lines(books, sales_register_vs_gl, "total").values()
+    assert (total["difference"], total["needs_query"]) == (D(20000), False)
 
 
 def test_a_ledger_is_the_party_of_the_code_at_its_end(books: duckdb.DuckDBPyConnection) -> None:
@@ -213,6 +250,21 @@ def test_two_named_invoices_that_are_the_posting_are_not_a_range(
 
     assert {k: x["kind"] for k, x in found.items()} == {"S-1": "matched", "ZP/2": "left_only"}
     assert found["S-1"]["note"] == "2 invoices, ZP/1 and ZP/3, in one voucher"
+
+
+def test_two_named_invoices_with_another_total_leave_the_one_between_alone(
+    books: duckdb.DuckDBPyConnection,
+) -> None:
+    for row in range(1, 4):
+        bill(books, row, f"ZP/{row}", date(2024, 4, row), row * 100)
+    said = ("S-1", "", "against ZP/1 and ZP/3")
+    entry(books, 1, "Sales - Parts", 390, "Orchid [C7]", said)
+
+    found = lines(books, sales_register_vs_gl)
+
+    assert {k: (x["kind"], x["left_amount"]) for k, x in found.items()} == {
+        "S-1": ("difference", D(400)), "ZP/2": ("left_only", D(200)),
+    }  # fmt: skip
 
 
 def test_a_number_used_again_in_another_month_counts_in_each_month(

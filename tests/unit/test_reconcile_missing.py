@@ -298,7 +298,8 @@ def books_and_payroll(
         "'2025-03-31', 'EMP-0001', 'E1', ?, 600000, ?, 'r')",
         [designation, ctc],
     )
-    costs = {"Salaries & Wages": 600000, "Directors' Remuneration": 900000, "Staff Bonus": 50000}
+    costs = {"Salaries & Wages": 600000, "Directors' Remuneration": 900000, "Staff Bonus": 50000,
+             "Director PF": 7000, "Overtime Wages": 3000}  # fmt: skip
     for row, (ledger, amount) in enumerate(costs.items(), start=5):
         con.execute(
             "INSERT INTO ledger_accounts (ledger, status, account, run_id, changed_at) "
@@ -315,9 +316,15 @@ def books_and_payroll(
 @pytest.mark.parametrize(
     ("designation", "ctc", "books", "left_out"),
     [
-        ("Associate Director", None, 600000, "Directors' Remuneration ₹900,000.00, Staff Bonus"),
-        ("Managing Director", None, 1500000, "Staff Bonus ₹50,000.00"),
-        (None, 640000, 650000, "Directors' Remuneration ₹900,000.00"),
+        ("Associate Director", None, 600000, "Director PF ₹7,000.00, Directors' Remuneration"),
+        ("Director (Finance)", None, 1500000, "Director PF ₹7,000.00, Overtime Wages"),
+        (
+            "Managing Director",
+            None,
+            1500000,
+            "Director PF ₹7,000.00, Overtime Wages ₹3,000.00, Staff Bonus",
+        ),
+        (None, 640000, 653000, "Director PF ₹7,000.00, Directors' Remuneration"),
     ],
 )
 def test_payroll_is_compared_with_the_ledgers_it_can_hold(

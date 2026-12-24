@@ -38,9 +38,12 @@ from fin.reconcile.base import (
 NAME = "payroll_vs_gl"
 ACCOUNTS = ("employee_expense",)
 DIRECTOR = re.compile(r"\bdirectors?\b", re.IGNORECASE)
-ON_BOARD = re.compile(r"directors?|.*\b(managing|whole[- ]?time|executive) director", re.IGNORECASE)
+ON_BOARD = re.compile(
+    r"(directors?|.*\b(managing|whole[- ]?time|executive) director)(\s*[-\u2013,/(&].*)?",
+    re.IGNORECASE,
+)
 SALARY = re.compile(r"\b(salar(y|ies)|wages?|stipends?|payroll)\b", re.IGNORECASE)
-NOT_PAY = re.compile(r"\b(provident|pf|epf|esi|esic|gratuity|bonus)\b", re.IGNORECASE)
+NOT_PAY = re.compile(r"\b(provident|pf|epf|esi|esic|gratuity|bonus|over[- ]?time)\b", re.IGNORECASE)
 
 
 def _covers(
@@ -76,12 +79,11 @@ def _compared(
         [file_id],
     ).fetchall()
     directors = any(text and ON_BOARD.fullmatch(text.strip()) for (text,) in listed)
-    staff = [x for x in ledgers if not DIRECTOR.search(x)]
-    if not use_ctc:
-        staff = [x for x in staff if SALARY.search(x) and not NOT_PAY.search(x)]
+    held = ledgers if use_ctc else [x for x in ledgers if not NOT_PAY.search(x)]
+    staff = [x for x in held if not DIRECTOR.search(x) and (use_ctc or SALARY.search(x))]
     if not staff:
         return ledgers
-    return [x for x in ledgers if x in staff or (directors and DIRECTOR.search(x))]
+    return [x for x in held if x in staff or (directors and DIRECTOR.search(x))]
 
 
 def _left_out(entries: list[Any], compared: list[str]) -> str:

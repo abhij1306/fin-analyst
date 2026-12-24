@@ -187,7 +187,7 @@ CREATE TABLE payroll_units (
 );
 
 CREATE MACRO payroll_unit(unit, months) AS
-    CASE WHEN months IS NULL THEN unit ELSE 'total of ' || months || ' months' END;
+    CASE WHEN months IS NULL THEN unit ELSE 'total of ' || months || if(months = 1, ' month', ' months') END;
 
 CREATE SEQUENCE ledger_accounts_seq START 1;
 CREATE TABLE ledger_accounts (

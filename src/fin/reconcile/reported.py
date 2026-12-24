@@ -3,12 +3,12 @@ the figure the company reports (docs/diligence.md, "Registers and the reported f
 per annual period.
 
 Left is the register's Amount in Rs (before GST) by invoice date, right the standalone statements'
-figure: revenue, after the trial balance ledgers that alone explain the whole difference (scrap in
-other income, incentives and accruals the register does not hold: `causes.apart`); or what was
+figure: revenue; or what was
 bought, purchases of stock-in-trade plus cost of materials consumed with the change in raw material
 stock added back. Materials consumed without both years' raw material stock is not what was bought:
-the line is not_reconciled and gives both figures. A register above the reported figure lists what
-in it can explain the amount (`causes.py`). The note says what the comparison leaves out; fin works
+the line is not_reconciled and gives both figures. What can explain the difference (`causes.py`) is
+listed beside it and never reduces it: ledgers that alone make up the sales difference, and what a
+register above the reported figure holds. The note says what the comparison leaves out; fin works
 out none of it.
 """
 
@@ -129,14 +129,9 @@ def compute(
         if spec is SALES else []
     )  # fmt: skip
     if apart:
-        moved = sum((x["difference"] for x in apart), ZERO)
-        note = (
-            f"reported {rupees(right)}; the trial balance ledgers listed below make up the whole "
-            f"difference of {rupees(total - right)} (inferred from the amounts) and are allowed for"
-        )
-        right += moved
+        note = f"the ledgers named make up the whole difference, inferred from the amounts; {note}"
     above = ZERO if kind else total - right
-    found = causes.lines(con, engagement, (period, year.start, year.end), spec.kind, above)
+    found = apart + causes.lines(con, engagement, (period, year.start, year.end), spec.kind, above)
     note = "; ".join(x for x in (causes.summary(found), note) if x)
     line = make_line(
         "reported", f"{spec.what} {period}", total, right,
@@ -144,4 +139,4 @@ def compute(
         "; ".join(source for _, source in reported.values()), kind=kind,
         account=next(iter(reported)), note=note,
     )  # fmt: skip
-    return Computed([line, *apart, *found], min(row[0] for row in register), None)
+    return Computed([line, *found], min(row[0] for row in register), None)

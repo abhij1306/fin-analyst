@@ -27,6 +27,7 @@ from fin.diligence.mask import Parties
 from fin.reconcile.base import ZERO
 
 NUMBER = re.compile(r"[^\s,;:()]+")
+TO = re.compile(r"\s*(to|till|upto|up to|through|-|\u2013)\s*", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,13 @@ SELECT e.sheet, e."row", e.entry_date, e.particulars, trim(e.voucher_no), e.debi
 FROM ledger_entries e JOIN ledger_accounts a ON a.ledger = e.ledger AND a.status = 'confirmed'
 WHERE e.file_id = ? AND list_contains(?, a.account) ORDER BY e.sheet, e."row"
 """
+SAID = """
+SELECT voucher_type, trim(voucher_no), entry_date,
+    first(trim(reference) ORDER BY sheet, "row") FILTER (WHERE trim(reference) <> ''),
+    first(narration ORDER BY sheet, "row") FILTER (WHERE trim(narration) <> '')
+FROM ledger_entries WHERE file_id = ? AND voucher_no IS NOT NULL
+GROUP BY ALL
+"""
 CREDITORS = """
 SELECT DISTINCT voucher_type, trim(voucher_no), entry_date, ledger
 FROM ledger_entries WHERE file_id = ? AND particulars IS NULL AND voucher_no IS NOT NULL
@@ -91,7 +99,8 @@ def vouchers(
 ) -> list[Doc]:
     """Books vouchers with a line on the register's ledgers or on `Spec.elsewhere`: lines of one
     type, number and date added up (Tally numbers each voucher type from 1), a line with no number
-    on its own. The party is the particulars ledger as the registers know it, or, where the export
+    on its own; its reference and narration are the first printed on any of its rows. The party is
+    the particulars ledger as the registers know it, or, where the export
     has no particulars, the only register party among the voucher's ledgers."""
     accounts = [*spec.accounts, *spec.elsewhere]
     docs: dict[tuple[Any, ...], Doc] = {}
@@ -111,6 +120,12 @@ def vouchers(
             doc.add(parties.party(particulars), day, amount, (file[1], sheet, line))
         else:
             doc.other.append((ledger, amount, (file[1], sheet, line)))
+    if any(not (doc.reference and doc.narration) for doc in docs.values()):
+        for *voucher, reference, narration in con.execute(SAID, [file[0]]).fetchall():
+            doc = docs.get(tuple(voucher))
+            if doc is not None:
+                doc.reference = doc.reference or reference or ""
+                doc.narration = doc.narration or narration or ""
     if any(doc.party is None for doc in docs.values()):
         named: dict[tuple[Any, ...], set[str]] = defaultdict(set)
         for kind, number, day, ledger in con.execute(CREDITORS, [file[0]]).fetchall():
@@ -200,7 +215,9 @@ class _Matcher:
                 if first <= (len(doc.number), doc.number) <= last
             ]  # fmt: skip
             listed, said = [doc for doc in docs if doc.number in named], " to "
-            if sum((doc.amount for doc in listed), ZERO) == voucher.amount:
+            between = voucher.narration.split(named[0], 1)[1].split(named[-1], 1)[0]
+            whole = sum((doc.amount for doc in listed), ZERO) == voucher.amount
+            if whole or not TO.fullmatch(between):
                 docs, said = listed, " and " if len(listed) == 2 else " ... "
             if docs:
                 note = f"{len(docs)} invoices, {named[0]}{said}{named[-1]}, in one voucher"

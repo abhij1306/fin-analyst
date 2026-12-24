@@ -168,4 +168,4 @@ def summary(found: Rows) -> str | None:
     """'may be: billed twice? ₹8,425,250.00; ...' for the comparison's note."""
     if not found:
         return None
-    return "may be: " + "; ".join(f"{x['key']} {rupees(x['left_amount'])}" for x in found)
+    return "may be: " + "; ".join(f"{x['key']} {rupees(abs(x['difference']))}" for x in found)
