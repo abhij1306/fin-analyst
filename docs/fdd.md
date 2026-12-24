@@ -111,8 +111,9 @@ engagement:
 
 - `fin ingest <co> <file> --kind gst` loads a GSTR-1 or GSTR-3B summary for an engagement year
   or the stub, or for whole months of one (the period line, E808): one row per return month (taxable value, IGST, CGST, SGST,
-  cess; GSTR-3B also ITC, RCM liability, tax paid in cash and through credit). The headers pick the return: the
-  profile that fits them best (`--profile gstr1|gstr3b` names one); a later file of the return supersedes an earlier one whose months it covers, monthly files add up, and one
+  cess; GSTR-3B also ITC, RCM liability, tax paid in cash and through credit). A workbook with both loads both: the name on a sheet picks its return, else
+  the profile that fits its headers best. A return with no cess column has no cess to compare (its tax is IGST, CGST
+  and SGST); ITC may be one column or one a tax head. `--profile gstr1|gstr3b` reads one; a later file of the return supersedes an earlier one whose months it covers, monthly files add up, and one
   that shares only some of a loaded file's months is held (`source_overlap`). A row whose month cannot
   be read or repeats an earlier row's is left out, and an out-of-period month loaded, each a finding; months with no row are listed. A blank figure is unknown, never 0: that
   month's reconciliation line is `not_reconciled` naming the row, the report's total for the return is n/a and its

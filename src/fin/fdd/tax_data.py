@@ -21,7 +21,8 @@ def _known(column: str) -> str:
 _RETURNS = f"""
 SELECT s.period, g.return_type, s.file_name, count(*) AS months,
        {_known("g.taxable_value")} AS taxable_value,
-       {_known("g.igst + g.cgst + g.sgst + g.cess")} AS output_tax,
+       {_known("g.igst + g.cgst + g.sgst + CASE WHEN g.has_cess = false THEN 0 ELSE g.cess END")}
+           AS output_tax,
        {_known("g.itc")} AS itc, {_known("g.rcm_liability")} AS rcm_liability,
        {_known("g.paid_cash")} AS paid_cash, {_known("g.paid_credit")} AS paid_credit
 FROM gst_returns g JOIN source_files s USING (file_id)

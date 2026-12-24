@@ -1,0 +1,269 @@
+[other]
+headers = [
+    "outstanding", "outstanding amount", "balance outstanding", "not due", "overdue days",
+    "days overdue", "0 30", "0 30 days", "ageing", "age days", "credit limit", "credit days",
+    "credit period", "payment terms", "tan of deductor", "tds deposited", "standard cost",
+]
+
+[trial_balance]
+name = [
+    "ledger name", "ledger", "account name", "gl name", "gl description", "account head",
+    "head of account", "particulars", "account", "name",
+]
+group = ["group", "primary group", "parent group", "main group", "account group"]
+sub_group = ["sub group", "subgroup", "under"]
+debit = [
+    "closing balance debit", "closing balance dr", "closing debit", "closing dr", "debit balance",
+    "debit", "dr",
+]
+credit = [
+    "closing balance credit", "closing balance cr", "closing credit", "closing cr",
+    "credit balance", "credit", "cr",
+]
+balance = ["closing balance", "net closing balance", "closing bal", "closing", "net balance", "balance"]
+dr_cr = ["dr cr", "closing dr cr", "debit credit"]
+
+[ledger_vouchers]
+date = ["date", "voucher date", "vch date", "posting date", "entry date", "transaction date"]
+voucher_type = ["vch type", "voucher type", "document type", "doc type", "type"]
+voucher_no = [
+    "vch no", "voucher no", "voucher number", "document no", "document number", "doc no",
+    "entry no", "je no",
+]
+ledger = ["ledger", "ledger name", "account name", "gl name", "account head", "account"]
+particulars = ["particulars", "contra ledger", "counter ledger", "contra account"]
+debit = ["debit", "debit amount", "dr", "dr amount"]
+credit = ["credit", "credit amount", "cr", "cr amount"]
+narration = ["narration", "remarks", "description"]
+reference = ["reference", "reference no", "ref no", "ref", "bill no"]
+
+[payroll]
+employee_name = ["employee name", "name of employee", "emp name", "name"]
+employee_code = [
+    "employee id", "employee code", "employee no", "emp code", "emp id", "emp no", "staff code",
+]
+gross_salary = [
+    "annual gross", "gross annual", "annual gross salary", "total gross", "gross paid",
+    "gross salary", "annual salary", "gross earnings", "gross pay", "gross",
+]
+ctc = ["annual ctc", "ctc"]
+designation = ["designation", "role", "title"]
+department = ["department", "dept", "function"]
+vertical = ["vertical", "business unit"]
+sub_vertical = ["sub vertical"]
+joining_date = ["date of joining", "joining date", "doj"]
+resign_date = [
+    "date of leaving", "leaving date", "date of exit", "exit date", "last working day",
+    "resignation date", "dol",
+]
+
+[bank]
+date = ["txn date", "transaction date", "tran date", "date", "posting date", "value date"]
+remarks = [
+    "description", "narration", "transaction remarks", "particulars", "transaction particulars",
+    "transaction details", "remarks", "details",
+]
+reference = [
+    "ref cheque no", "ref no cheque no", "chq ref no", "chq ref", "cheque ref no", "cheque number",
+    "cheque no", "chq no", "chqno", "reference", "reference no", "ref no",
+]
+debit = [
+    "withdrawal dr", "withdrawal debit", "withdrawal amount", "withdrawal amt", "withdrawals",
+    "withdrawal", "debit amount", "debit", "dr", "paid out",
+]
+credit = [
+    "deposit cr", "deposit credit", "deposit amount", "deposit amt", "deposits", "deposit",
+    "credit amount", "credit", "cr", "paid in",
+]
+balance = ["closing balance", "running balance", "balance amount", "balance", "bal"]
+amount = ["amount", "transaction amount", "txn amount"]
+dr_cr = ["dr cr", "cr dr", "debit credit"]
+
+[orderbook]
+customer = ["customer name", "customer", "client name", "client", "party name"]
+order_no = [
+    "order no", "order number", "sales order no", "so no", "po schedule no", "po no", "po number",
+    "customer po no", "contract no",
+]
+value = ["order value", "open order value", "open value", "contract value", "po value", "value"]
+billed = ["billed to date", "invoiced to date", "billed", "billed value"]
+order_date = ["order date", "po date", "contract date"]
+currency = ["currency", "curr"]
+start_date = ["start date", "contract start", "contract from"]
+end_date = ["end date", "contract end", "contract to", "delivery date", "due date"]
+
+[fixed_assets]
+asset_id = ["asset id", "asset no", "asset number", "asset code", "asset tag", "tag no"]
+asset_class = [
+    "asset class", "class", "asset block", "block of assets", "block", "asset category", "category",
+]
+description = ["asset description", "description", "asset name", "particulars"]
+put_to_use = [
+    "date put to use", "put to use", "put to use date", "capitalisation date",
+    "capitalization date", "date of capitalisation", "date of capitalization", "date of purchase",
+    "purchase date",
+]
+opening_cost = [
+    "opening cost", "opening gross", "gross opening", "opening gross block", "gross block opening",
+]
+additions = ["additions", "addition", "additions during the year"]
+disposals = ["disposals", "deletions", "disposal", "deletion", "disposals during the year"]
+depreciation = [
+    "depreciation for the year", "depreciation for year", "dep for the year", "dep for year",
+    "depreciation for the period", "depreciation for period", "dep for period", "depreciation",
+]
+accumulated = [
+    "accumulated depreciation", "closing accumulated depreciation", "acc dep closing",
+    "cl acc dep", "closing acc dep", "accumulated dep",
+]
+rate = ["rate pct", "dep rate", "dep rate pct", "depreciation rate", "rate"]
+useful_life = ["useful life years", "useful life yrs", "useful life"]
+
+[stock]
+item = [
+    "item code", "part no", "material code", "sku", "stock item", "item name", "item", "material",
+    "product",
+]
+stock_group = ["stock group", "item group", "category", "group", "class"]
+unit_of_measure = ["uom", "unit of measure", "unit"]
+godown = ["godown", "warehouse", "store", "location", "plant"]
+opening_quantity = ["opening quantity", "opening qty"]
+opening_value = ["opening value"]
+inward_quantity = ["inwards quantity", "inward quantity", "inward qty", "receipts qty"]
+inward_value = ["inwards value", "inward value", "receipts value"]
+outward_quantity = ["outwards quantity", "outward quantity", "outward qty", "issues qty"]
+outward_value = ["outwards value", "outward value", "issues value"]
+closing_quantity = ["closing quantity", "closing qty", "quantity", "qty"]
+closing_value = ["closing value", "closing stock value", "stock value", "value", "amount"]
+
+[gst]
+month = ["month", "return period", "tax period", "period"]
+taxable_value = [
+    "net taxable", "net taxable value", "total taxable value", "taxable value",
+    "outward taxable value", "outward taxable", "3 1 a outward taxable", "taxable turnover",
+]
+igst = ["igst", "output igst", "integrated tax"]
+cgst = ["cgst", "output cgst", "central tax"]
+sgst = ["sgst", "output sgst", "state ut tax", "sgst utgst"]
+cess = ["cess", "output cess"]
+
+[gstr3b]
+itc = ["total itc availed", "itc availed", "itc claimed", "total itc", "itc"]
+itc_igst = ["itc igst", "4 a itc igst"]
+itc_cgst = ["itc cgst", "4 a itc cgst"]
+itc_sgst = ["itc sgst", "4 a itc sgst"]
+itc_cess = ["itc cess", "4 a itc cess"]
+rcm_liability = ["rcm liability", "reverse charge liability", "rcm"]
+paid_cash = ["paid in cash", "cash paid"]
+paid_credit = ["paid through credit", "paid through itc", "itc utilised", "itc utilized"]
+
+[gstr2b]
+vendor = ["trade legal name", "trade name", "supplier name", "name of supplier", "legal name"]
+invoice_no = ["invoice number", "invoice no", "document number", "note number"]
+invoice_date = ["invoice date", "document date", "note date"]
+taxable_value = ["taxable value"]
+igst = ["igst", "integrated tax"]
+cgst = ["cgst", "central tax"]
+sgst = ["sgst", "state ut tax"]
+cess = ["cess"]
+document_type = ["invoice type", "document type", "note type"]
+invoice_value = ["invoice value"]
+return_period = ["return period"]
+filing_date = ["filing date"]
+itc_available = ["itc availability", "itc available"]
+
+[sales]
+invoice_no = [
+    "invoice no", "invoice number", "inv no", "document no", "document number", "doc no",
+    "bill no", "bill number", "voucher no",
+]
+invoice_date = [
+    "invoice date", "inv date", "document date", "doc date", "bill date", "bill dt",
+    "voucher date", "date",
+]
+customer = [
+    "customer name", "customer", "client name", "client", "buyer name", "buyer", "party name",
+    "party",
+]
+customer_id = ["customer code", "customer id", "cust code", "cust id", "party code"]
+amount_inr = [
+    "taxable value inr", "taxable value", "taxable amount", "amount inr", "basic amount",
+    "basic amt", "basic value", "net amount", "assessable value", "amount",
+]
+amount = [
+    "usd value", "amount fc", "fc amount", "foreign currency amount", "amount usd", "value fc",
+]
+currency = ["currency", "curr"]
+currency_rate = ["exchange rate", "ex rate", "fx rate", "conv rate", "conversion rate", "fx"]
+location = ["billing city", "city", "location", "state", "place of supply"]
+product = [
+    "product", "product name", "item description", "sku description", "product sku",
+    "description", "item name", "item", "part no",
+]
+product_line = ["brand", "oem", "product line"]
+service_type = ["service type", "category", "item group"]
+order_type = ["order type", "document type", "doc type", "sale type", "type"]
+quantity = ["quantity", "qty"]
+rate = ["unit price", "unit rate", "selling price", "rate", "price"]
+service_start = [
+    "service start", "contract start", "contract from", "start date", "period from", "from date",
+]
+service_end = ["service end", "contract end", "contract to", "end date", "period to", "to date"]
+purchase_id = ["purchase id"]
+reference = [
+    "against invoice", "against invoice no", "original invoice no", "original invoice", "ref doc",
+    "reference", "reference no", "ref no",
+]
+dispatched_on = [
+    "dispatch date", "despatch date", "date of dispatch", "lr dispatch date", "lr date",
+]
+gstin = ["customer gstin", "gstin of customer", "buyer gstin", "gstin", "gst no"]
+igst = ["igst", "igst amount"]
+cgst = ["cgst", "cgst amount"]
+sgst = ["sgst", "sgst amount"]
+cess = ["cess"]
+gst_total = ["total gst", "gst amount", "gst", "total tax", "tax amount", "tax"]
+handler = ["sales person", "salesperson", "account manager", "handler"]
+
+[purchase]
+invoice_no = [
+    "supplier bill no", "supplier invoice no", "vendor invoice no", "bill no", "bill number",
+    "invoice no", "invoice number", "inv no",
+]
+invoice_date = [
+    "supplier invoice date", "vendor invoice date", "bill date", "bill dt", "invoice date",
+    "inv date", "date",
+]
+vendor = ["vendor name", "vendor", "supplier name", "supplier", "party name", "party"]
+vendor_id = ["vendor code", "vendor id", "supplier code", "supplier id", "party code"]
+amount_inr = [
+    "taxable value inr", "taxable value", "taxable amount", "amount inr", "basic amount",
+    "basic amt", "basic value", "net amount", "assessable value", "amount",
+]
+amount = ["amount fc", "fc amount", "foreign currency amount", "usd value", "amount usd"]
+currency = ["currency", "curr"]
+currency_rate = ["exchange rate", "ex rate", "fx rate", "conv rate", "conversion rate", "fx"]
+booked_on = [
+    "booking date", "booked on", "date of booking", "entry date", "voucher date", "posting date",
+]
+received_on = ["grn date", "goods receipt date", "receipt date", "received on"]
+purchase_id = ["purchase id", "voucher no", "purchase no"]
+category = ["category", "expense category", "purchase category", "item group"]
+product = [
+    "product", "product name", "item description", "sku description", "product sku",
+    "description item", "description", "item name", "item", "item code",
+]
+product_line = ["brand", "oem", "product line"]
+quantity = ["quantity", "qty"]
+rate = ["unit cost", "unit rate", "unit price", "rate", "price"]
+reference = [
+    "against sale", "against sales invoice", "sales invoice", "sale inv ref", "reference",
+    "reference no", "ref no",
+]
+location = ["location", "city", "plant", "state"]
+gstin = ["vendor gstin", "supplier gstin", "gstin of supplier", "gstin", "gst no"]
+igst = ["igst", "igst amount"]
+cgst = ["cgst", "cgst amount"]
+sgst = ["sgst", "sgst amount"]
+cess = ["cess"]
+gst_total = ["total gst", "gst amount", "gst", "total tax", "tax amount", "tax"]

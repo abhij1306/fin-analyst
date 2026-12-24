@@ -16,7 +16,7 @@ This is the one statement of the contract; [errors.md](errors.md) and [product.m
 - With `--json`, or `FIN_OUTPUT=json` for any command, a failure prints one JSON object instead: `error`, `message`,
   `context`, `run_id`, `next`; exit codes do not change and no summary line is printed.
 - Every command that reads or reports takes `--json` and prints nothing after the JSON. A result of a change is
-  `ok`, `lines`, `run_id`; `fin profile propose --json` adds `profile`, `profile_id` and the structured `preview`.
+  `ok`, `lines`, `run_id`; `fin profile propose --json` adds `proposed`: for each profile its name, `profile_id` and the structured `preview`.
 - **Long lists** are cut to what a chat reads, about 2,000 tokens, largest or most recent first where the list has an
   order: the output says "showing N of M" and `--full` prints everything (`fin analytics` without a table lists its
   tables; name one to read it). With `--json` a cut list is an object, `{row_count, shown, note, rows}`, instead of
@@ -263,8 +263,8 @@ How a diligence source file's printed column headers map to fin's fields ([produ
 
 | Command | Options | Who |
 |---|---|---|
-| `fin profile propose <co> <file>` | `--kind`, `--from <draft.toml>`, `--name`, `--json` | Claude, for a file that stopped at E807 ([development.md](development.md#write-a-column-profile-draft)); prints the preview, loads nothing |
-| `fin profile confirm\|reject <name or #id>` | `--json` | Either, when the user says |
+| `fin profile propose <co> <file>...` | `--kind`, `--as-on YYYY-MM-DD`, `--from <draft.toml>` (a draft of Claude's own, [development.md](development.md#write-a-column-profile-draft)), `--name`, `--json` | Claude, for files that stopped at E807; prints the preview, loads nothing |
+| `fin profile confirm <name or #id>...`, `fin profile reject <name or #id>` | `--json` | Either, when the user says |
 | `fin profile withdraw <name or #id>` | `--json` | Either, when the user says: it reads no new file; files it read stay loaded |
 | `fin profile list` | `--kind`, `--status`, `--json` | Either |
 | `fin profile show <name>|<sha256>` | `--json` | Either: the text, its hash and its preview; a sha256 from `fin document sources` gives the text a file was read with |

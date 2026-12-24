@@ -679,23 +679,31 @@ in code; every company shares them, since a layout belongs to its source system.
 - **Which profile reads a file**: the one `--profile` names, else, of the user's confirmed profiles and the shipped
   ones (`templates/profiles/`), the one that finds the most of its fields in the file's headers. A profile matches
   when its kind's required headers are there; optional fields are read when their header is.
-- **No profile fits**: E807 lists the title and header lines (never data rows). Claude writes a draft
-  ([development.md](development.md#write-a-column-profile-draft)) and runs `fin profile propose <co> <file> --kind K
-  --from <draft.toml>`: fin checks it (E106), loads the file with it in a transaction that is rolled back, and stores
-  it as `proposed` with a preview: each header and its field, the headers no field takes, the period, the unit, the
-  first rows (masked) and the load's tie-out checks, so a wrong column shows as a check that does not tie.
+- **fin drafts the profile**: `fin profile propose <co> <file>...` reads each file's own headers against the ones it
+  knows for each field (`templates/header_names.toml`), names the kind its headers fit (or takes `--kind`), and
+  stores the mapping as `proposed` with a short preview of the load it rolled back: field = header, the headers left
+  over, the period, the unit, the row count and totals, and by count the checks that do not tie. A workbook of GST
+  returns gives one profile for each return. A file one already maps says so. What cannot be drafted (E106) names
+  what is missing; Claude can write that draft
+  ([development.md](development.md#write-a-column-profile-draft)) and propose it with `--from`.
+- **What a file lacks**: a kind needs only the fields its rows mean nothing without (`extract/profile_fields.py`); the
+  other fields it has no column for are blank and named in one line of the load. A file that states no date is given
+  one with `--as-on YYYY-MM-DD`; one that states only its last day covers the engagement period that ends on it.
+  One problem in more than three rows is one finding with its count and first places.
 - **The user decides**: `fin profile confirm|reject <name>`, after `fin profile show` gives the
   preview. Only confirmed and shipped profiles read files. A name is used once and never a shipped one's: a changed
   profile is a new proposal. Each source file records its profile and the hash of its text, so a later profile never
-  changes what an earlier file meant (`fin profile show <sha256>`).
-- **Dates**: `date_format` is one format or a list tried in order; a date two formats read differently is read with
+  changes what an earlier file meant (`fin profile show <sha256>`). The same file loaded with another profile
+  (`--profile`; no `--profile` while it is held) replaces its earlier reading.
+- **Dates**: `date_format` is one format or a list tried in order (left out: the day-first forms Indian exports use); a date two formats read differently is read with
   the first, and is a finding.
 - **Unit**: a unit line above the header, else the user's `--unit` answer, else the unit of the profile; with none
   the amounts load as printed, in rupees, and the file is held by a finding asking the user for the unit. The user
   gives it with `fin ingest <co> <file> --kind <kind> --unit <unit>`, which loads the same file again (no `--force`)
   and supersedes the held copy. Shipped
   profiles state a unit only where the format fixes it (bank statements, GST returns, the billing registers and
-  orderbook); a Tally export's unit is read or asked, never assumed. A unit line wins over the profile's unit or a
+  orderbook); a Tally export's unit is read or asked, never assumed. fin's draft reads a file with no unit line in
+  rupees and the preview says so, for the user to confirm. A unit line wins over the profile's unit or a
   `--unit` answer that differs, with a finding. A bank statement stays in its own currency.
 
 ### Operating figures, stock and reference packs

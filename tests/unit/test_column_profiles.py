@@ -103,9 +103,9 @@ def test_renamed_export_is_proposed_confirmed_and_loaded(root: Path, tmp_path: P
 
     shown = fin_output("profile", "propose", "acme", str(export), "--kind", "payroll", "--from",
                 str(draft(tmp_path)))  # fmt: skip
-    assert "profile hr_export (#1) proposed; nothing loaded" in shown
-    assert "'Gross Pay' -> gross_salary" in shown
-    assert "unit: 1 rupees per unit, from profile hr_export" in shown
+    assert "with profile hr_export proposed as #1, nothing loaded" in shown
+    assert "gross_salary = Gross Pay" in shown
+    assert "unit: 1 rupees per unit: the file states none, so the user confirms it" in shown
     assert count(root, "SELECT count(*) FROM source_files") == 0
     assert count(root, "SELECT count(*) FROM payroll_lines") == 0
     assert not (root / "companies" / "acme" / "archive").exists() or not any(
@@ -154,10 +154,12 @@ def test_json_output_is_one_object(root: Path, tmp_path: Path) -> None:
                                  "--from", str(draft(tmp_path)), "--json"])  # fmt: skip
     assert result.exit_code == 0, result.output
     proposed = json.loads(result.stdout)
-    assert (proposed["ok"], proposed["profile"]) == (True, "hr_export")
-    assert proposed["preview"]["headers"]
+    assert proposed["ok"]
+    [made] = proposed["proposed"]
+    assert made["profile"] == "hr_export"
+    assert made["preview"]["headers"]
     shown = json.loads(runner.invoke(app, ["profile", "show", "hr_export", "--json"]).stdout)
-    assert proposed["preview"] == shown["preview"]
+    assert made["preview"] == shown["preview"]
     result = runner.invoke(app, ["profile", "confirm", "nothing_here", "--json"])
     assert result.exit_code == 2
     refused = json.loads(result.stdout)
@@ -203,19 +205,26 @@ def test_an_unknown_field_or_a_shipped_name_is_refused(root: Path, tmp_path: Pat
     assert "E107" in fin_output("profile", "reject", "sparsh_payroll", code=2)
 
 
+def joined(profile: str) -> list[str | None]:
+    """The joining dates of the first rows a proposed profile's preview shows."""
+    shown = json.loads(runner.invoke(app, ["profile", "show", profile, "--json"]).stdout)
+    return [r["joining_date"] for r in shown["preview"]["first_rows"][:3]]
+
+
 def test_two_date_formats_and_an_ambiguous_date(root: Path, tmp_path: Path) -> None:
     two = DRAFT.replace('["%d-%b-%Y"]', '["%d-%b-%Y", "%d/%m/%Y"]')
     plain = write_renamed(tmp_path / "staff.xlsx", ["01-Apr-2019", "15/07/2020", None, None])
     out = fin_output("profile", "propose", "acme", str(plain), "--kind", "payroll", "--from",
               str(draft(tmp_path, two)))  # fmt: skip
-    assert "joining_date=2020-07-15" in out
+    assert "checks that do not tie: 0" in out
+    assert joined("hr_export") == ["2019-04-01", "2020-07-15", None]
 
     both = DRAFT.replace('["%d-%b-%Y"]', '["%d-%b-%Y", "%d/%m/%Y", "%m/%d/%Y"]')
     unclear = write_renamed(tmp_path / "staff2.xlsx", ["03/04/2019", None, None, None])
     out = fin_output("profile", "propose", "acme", str(unclear), "--kind", "payroll", "--from",
               str(draft(tmp_path, both, "hr_dates")))  # fmt: skip
-    assert "joining_date=2019-04-03" in out
-    assert "not_read: date_ambiguous" in out
+    assert "not_read: date_ambiguous (1)" in out
+    assert joined("hr_dates") == ["2019-04-03", None, None]
 
 
 def test_a_shipped_profile_reads_the_files_unit_line(root: Path, tmp_path: Path) -> None:

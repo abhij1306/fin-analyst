@@ -2,7 +2,7 @@
 (`find_header`), and every header as printed with the field read from it (`header_texts`). A header
 may take several rows and be merged over several columns."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from openpyxl.worksheet.worksheet import Worksheet
@@ -59,6 +59,22 @@ def header_texts(sheet: Worksheet, first: int, profile: Profile) -> tuple[Header
             if not (joined and left == (printed, read.get(column))):
                 out.append((printed, read.get(column)))
     return tuple(out)
+
+
+def column_texts(sheet: Worksheet, last: int) -> Iterator[tuple[int, int, list[str]]]:
+    """(top row, rows, the header text of each column as printed) of every place a header of one
+    or two rows may be, to the row `last`."""
+    merged, width = _merged(sheet), min(sheet.max_column, 60)
+    for top in range(1, min(sheet.max_row, last) + 1):
+        for rows in (1, 2):
+            yield (
+                top,
+                rows,
+                [
+                    _header_text(sheet, merged, top, column, rows, _printed)
+                    for column in range(1, width + 1)
+                ],
+            )
 
 
 def _printed(value: Any) -> str:

@@ -10,6 +10,7 @@ CREATE TABLE gst_returns (
     cgst DECIMAL(20, 2),
     sgst DECIMAL(20, 2),
     cess DECIMAL(20, 2),
+    has_cess BOOLEAN,
     itc DECIMAL(20, 2),
     rcm_liability DECIMAL(20, 2),
     paid_cash DECIMAL(20, 2),

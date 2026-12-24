@@ -6,10 +6,11 @@ from fin.audit.errors import FinError
 
 
 class ProfileDraftInvalid(FinError):
-    """E106. `fin profile propose`: the draft is not TOML, names an unknown kind or field, has no
-    header for a field the kind needs, a pattern that does not compile, a name that is not lower
-    case letters, digits and `_`, or a name already used (a shipped profile's or an earlier
-    proposal's). The message names the field, the header or the line. Nothing stored."""
+    """E106. `fin profile propose`: the headers of the file give no draft, or the draft
+    given is not TOML, names an unknown kind or field, has no header for a field the kind needs, a
+    pattern that does not compile, a name that is not lower case letters, digits and `_`, or a name
+    already used (a shipped profile's or an earlier proposal's). The message names the field, the
+    header or the line. Nothing stored."""
 
     code = "E106"
 

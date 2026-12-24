@@ -16,7 +16,8 @@ The books side is the gross credits (output, RCM) or debits (input) of the month
 journal (output debited, input credited) or a tax payment does not hide the tax booked; a credit
 note's tax is a debit on the output ledger and shows as a difference to query
 (docs/decisions/README.md). Nothing is changed to make a line tie. A return month whose figure is
-blank (or, for output tax, any of its four taxes) is unknown: its line is not_reconciled, naming
+blank (or, for output tax, any of its taxes; a file with no cess column has three) is
+unknown: its line is not_reconciled, naming
 the row, never compared as if the blank were 0. A month the books (or the register) have no entry
 in booked 0: a return month of 0 with nothing booked is matched, any other is left_only.
 """
@@ -44,7 +45,7 @@ GSTR3B_VS_BOOKS = "gstr3b_vs_books"
 RCM = "rcm"
 NAMES = (GSTR1_VS_SALES, GSTR3B_VS_GSTR1, GSTR3B_VS_BOOKS, RCM)
 LEVEL = "gst"
-TAX = "igst + cgst + sgst + cess"
+TAX = "igst + cgst + sgst + CASE WHEN has_cess = false THEN 0 ELSE cess END"
 LEFT = {
     GSTR1_VS_SALES: ("GSTR-1", "register"),
     GSTR3B_VS_GSTR1: ("GSTR-3B", "GSTR-1"),

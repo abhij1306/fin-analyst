@@ -31,7 +31,7 @@ ZERO = Decimal("0.00")
 COLUMNS = (
     'file_id, sheet, "row", return_type, period, month, '
     + ", ".join((*AMOUNTS, *EXTRA_3B))
-    + ", run_id"
+    + ", has_cess, run_id"
 )
 
 
@@ -119,6 +119,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
                 month,
                 *values,
                 *extra,
+                "cess" in r.cells,
                 run_id,
             ]
         )

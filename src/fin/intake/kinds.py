@@ -66,9 +66,9 @@ REASONS = {
     ),
     "no_layout": (
         "its headers fit no layout fin knows and it has no statement sheet",
-        "if it is a source export, Claude proposes a column profile (fin profile propose <company> "
-        "<file> --kind <kind> --from <draft.toml>), the user confirms it, and this command then "
-        "loads it; to keep it as plain tables: fin ingest <company> <file> --kind table",
+        "if it is a source export, fin drafts a column profile (fin profile propose <company> "
+        "<file>), the user confirms it, and this command then loads it; to keep it as plain "
+        "tables: fin ingest <company> <file> --kind table",
     ),
     "several_kinds": (
         "its headers fit more than one kind of file",
