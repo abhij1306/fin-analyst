@@ -58,7 +58,7 @@ def test_the_shipped_registers_profile_has_a_sheet_part_each() -> None:
         (
             'kind = "payroll"\ndate_format = "%d"\nperiod = "(?P<end>x)"\n'
             '[columns]\nA = "employee_name"\nB = "employee_code"\nC = "gross_salary"\nD = "ctc"',
-            "named groups date",
+            "named groups start and end, or date, or year",
         ),
     ],
 )

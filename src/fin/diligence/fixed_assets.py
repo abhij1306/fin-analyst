@@ -23,7 +23,7 @@ import duckdb
 
 from fin.audit.logger import Run
 from fin.diligence.loading import clean_text
-from fin.diligence.payroll import money, read
+from fin.diligence.payroll import NOT_STATED, money, read
 from fin.extract.ledger import SheetRow, Table, number, parse_date
 from fin.extract.profiles import Profile, norm
 from fin.findings import record
@@ -51,13 +51,15 @@ def _day(value: Any, profile: Profile, where: str) -> date | None:
 
 
 def _term(value: Any, _profile: Profile, where: str) -> Decimal | None:
-    if clean_text(value) is None:
+    if value is None or norm(value) in NOT_STATED:
         return None
     return number(value, where)
 
 
 def _is_total(r: SheetRow, profile: Profile) -> bool:
-    return any(isinstance(v, str) and norm(v) in profile.skip for v in r.cells.values())
+    return r.is_named(profile.skip) or any(
+        isinstance(v, str) and norm(v) in profile.skip for v in r.cells.values()
+    )
 
 
 def _row(r: SheetRow, file: dict[str, Any], run_id: str, profile: Profile) -> list[Any] | None:

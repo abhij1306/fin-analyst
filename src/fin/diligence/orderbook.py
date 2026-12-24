@@ -49,7 +49,9 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
     for r in table.rows:
         cells = r.cells
         customer, order_no = clean_text(cells.get("customer")), clean_text(cells.get("order_no"))
-        if any(t is not None and norm(t) in profile.skip for t in (customer, order_no)):
+        if r.is_named(profile.skip) or any(
+            t is not None and norm(t) in profile.skip for t in (customer, order_no)
+        ):
             continue
         with keep_out(r.sheet, r.row, cells):
             out.append(_row(r, file, run_id, masker, (profile, table.end)))

@@ -7,6 +7,7 @@ the assistant names it, and a file no kind reads is loaded as plain tables (`tab
 Ledger Vouchers, fixed-asset register or stock summary. A reading is a CSV in review/<company>/,
 where the assistant writes one and where an uploaded .csv goes."""
 
+from datetime import date
 from pathlib import Path
 
 from fin.audit.logger import Run
@@ -30,10 +31,11 @@ def load_source(
     profile: str | None = None,
     given: GivenUnit | None = None,
     swap: bool = False,
+    as_on: date | None = None,
 ) -> Loaded:
     """Load one diligence source file of `kind` (a bank statement through `fin.diligence.bank`),
     or a file as plain tables (`fin.plain.load`, the kind `table`, or a source file no column
-    profile reads; `swap`: --swap-dates); a company database this
+    profile reads; `swap`: --swap-dates; `as_on`: --as-on); a company database this
     call made is removed again when nothing loaded."""
     created = ensure_company_db(run.root, company)
     config = load_config(run.root)
@@ -46,7 +48,7 @@ def load_source(
             run,
             (company, path, kind),
             lambda: ingest_source(
-                run, config, company, path, kind, profile, given=given, swap=swap
+                run, config, company, path, kind, profile, given=given, swap=swap, as_on=as_on
             ),
         )
     finally:

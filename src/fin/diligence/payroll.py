@@ -40,7 +40,7 @@ from fin.playbook import values
 from fin.playbook.resolve import Resolved
 from fin.unread import Unreadable, cell, left_out, no_rows
 
-NOT_A_DATE = {"", "-", "na", "n/a", "nil"}
+NOT_STATED = {"", "-", "na", "n/a", "n.a", "n.a.", "nil"}
 
 Line = tuple[bool, str]
 COLUMNS = (
@@ -67,7 +67,7 @@ def snapshot_period(
 
 
 def _day(value: Any, profile: Profile, where: str) -> date | None:
-    if value is None or norm(value) in NOT_A_DATE:
+    if value is None or norm(value) in NOT_STATED:
         return None
     found = parse_date(value, profile, where)
     if found is None:
@@ -96,9 +96,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
     profile, out = table.profile, []
     for r in table.rows:
         name, code = _text(r.cells.get("employee_name")), _text(r.cells.get("employee_code"))
-        if (name is not None and norm(name) in profile.skip) or (
-            code is not None and norm(code) in profile.skip
-        ):
+        if r.is_named(profile.skip) or {norm(name), norm(code)} & profile.skip:
             continue
         where = f"{file['file_name']} {r.sheet}!row {r.row}"
         if name is None or code is None:

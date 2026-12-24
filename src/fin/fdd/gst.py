@@ -8,7 +8,8 @@ each of these is a finding (`fin.unread`): a row whose month cannot be read, or 
 earlier row gave (one row per month), is left out; a month outside the file's period is loaded as
 filed; a figure that cannot be read is stored blank. Months of the period with no row are listed
 (a return not filed is for a query). A blank figure is stored NULL (unknown), never 0: the
-reconciliations list its month as not compared.
+reconciliations list its month as not compared. A GSTR-3B that prints its credit by tax head has
+`itc` as their sum.
 """
 
 from datetime import date, datetime
@@ -26,6 +27,7 @@ from fin.unread import Unreadable, cell, keep_out, no_rows, note
 RETURNS = GST_RETURNS
 AMOUNTS = ("taxable_value", "igst", "cgst", "sgst", "cess")
 EXTRA_3B = ("itc", "rcm_liability", "paid_cash", "paid_credit")
+ZERO = Decimal("0.00")
 COLUMNS = (
     'file_id, sheet, "row", return_type, period, month, '
     + ", ".join((*AMOUNTS, *EXTRA_3B))
@@ -46,12 +48,14 @@ def month_of(value: Any, profile: Profile, where: str) -> date:
     if isinstance(value, date):
         return value.replace(day=1)
     if isinstance(value, str):
-        try:
-            return datetime.strptime(value.strip(), profile.month_format).date().replace(day=1)
-        except ValueError:
-            pass
+        for form in profile.month_format:
+            try:
+                return datetime.strptime(value.strip(), form).date().replace(day=1)
+            except ValueError:
+                continue
     raise Unreadable(
-        f"{where}: {value!r} is not a month ({profile.month_format}, profile {profile.name})"
+        f"{where}: {value!r} is not a month ({' or '.join(profile.month_format)}, profile "
+        f"{profile.name})"
     )
 
 
@@ -81,7 +85,9 @@ def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
     out = []
     for r in table.rows:
         month_cell = r.cells.get("month")
-        if isinstance(month_cell, str) and norm(month_cell) in profile.skip:
+        if r.is_named(profile.skip) or (
+            isinstance(month_cell, str) and norm(month_cell) in profile.skip
+        ):
             continue
         where, at = f"{name} {r.sheet}!{r.row}", f"{r.sheet}!{r.row}"
         month = _new_month(r, profile, where, seen)
@@ -97,6 +103,10 @@ def rows(table: Table, file: dict[str, Any], run_id: str) -> list[list[Any]]:
             )
         fields = [*AMOUNTS, *(EXTRA_3B if is_3b else ())]
         found = {f: _figure(r.cells.get(f), profile, f"{where} {f}") for f in fields}
+        by_head = [f for f in r.cells if f.startswith("itc_")]
+        if by_head and "itc" not in r.cells:
+            heads = [_figure(r.cells[f], profile, f"{where} {f}") for f in by_head]
+            found["itc"] = sum((v or ZERO for v in heads), ZERO) if None not in heads else None
         values = [found[f] for f in AMOUNTS]
         extra = [found.get(f) for f in EXTRA_3B]
         out.append(

@@ -96,7 +96,7 @@ def rows(table: Table, file: dict[str, Any], run_id: str, masker: Masker) -> lis
     out = []
     for r in table.rows:
         vendor, number = _text(r.cells.get("vendor")), _text(r.cells.get("invoice_no"))
-        if norm(vendor) in profile.skip or norm(number) in profile.skip:
+        if r.is_named(profile.skip) or norm(vendor) in profile.skip or norm(number) in profile.skip:
             continue
         with keep_out(r.sheet, r.row, r.cells):
             out.append(_row(r, file, run_id, masker, (profile, seen)))

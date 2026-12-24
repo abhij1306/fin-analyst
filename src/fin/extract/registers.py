@@ -22,16 +22,19 @@ from openpyxl.worksheet.worksheet import Worksheet
 from fin.extract.excel import open_workbook
 from fin.extract.headers import Header, find_header, header_texts
 from fin.extract.ledger import (
+    NOTHING_GIVEN,
+    Given,
     SheetRow,
+    _left,
     _lines,
     _rows,
     columns_said,
     resolve_unit,
 )
+from fin.extract.profile_fields import REGISTER_REQUIRED
 from fin.extract.profile_store import Choice, candidates
-from fin.extract.profiles import REGISTER_REQUIRED, Profile, no_profile, replace_profile
+from fin.extract.profiles import Profile, no_profile, replace_profile
 from fin.extract.shown import shown
-from fin.ingest_read import GivenUnit
 
 Sheets = list[tuple[Worksheet, tuple[int, dict[int, str]]]]
 Found = dict[str, Sheets]
@@ -54,7 +57,7 @@ def read_registers(
     profile: Choice = None,
     *,
     root: Path | None = None,
-    given: GivenUnit | None = None,
+    given: Given = NOTHING_GIVEN,
     company: str | None = None,
 ) -> RegisterTable:
     """The rows of `path` read with the `registers` profile chosen (a name or a draft), or the one
@@ -122,7 +125,7 @@ def _table(
     path: Path,
     book: Workbook,
     hit: tuple[Profile, Found],
-    unit: tuple[GivenUnit | None, str | None],
+    unit: tuple[Given, str | None],
 ) -> RegisterTable:
     (profile, found), (given, company) = hit, unit
     sheets = [(part, s, h) for part, hits in found.items() for s, h in hits]
@@ -131,13 +134,13 @@ def _table(
     for part, sheet, header in sheets:
         rows[part] += _rows(sheet, *header, _part(profile, part))
         lines += _lines(sheet, header[0], profile)
-    rupees, unit_from = resolve_unit(lines, profile, given, path, company)
+    rupees, unit_from = resolve_unit(lines, profile, given.unit, path, company)
     headers = tuple(
         h
         for part, hits in found.items()
         for h in header_texts(hits[0][0], hits[0][1][0], _part(profile, part))
     )
-    said = columns_said(book, {s.title for _, s, _ in sheets}, headers)
+    said = columns_said(profile, headers) + _left(book, {s.title for _, s, _ in sheets})
     return RegisterTable(
         replace_profile(profile, unit=rupees), rows, headers, unit_from, tuple(said)
     )

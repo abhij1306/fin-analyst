@@ -56,19 +56,20 @@ shared AS (
 SELECT f.file_id, f.file_name, f.status, f.period_start, f.period_end, s.again,
     (SELECT count(DISTINCT (part, item)) FROM items i WHERE i.file_id = f.file_id) AS total
 FROM source_files f JOIN shared s USING (file_id)
-WHERE f.file_id <> $file_id AND f.kind = $kind AND f.engagement_id = $engagement_id
-    AND f.status IN ('loaded', 'held')
+WHERE f.file_id <> $file_id AND f.sha256 <> $sha256 AND f.kind = $kind
+    AND f.engagement_id = $engagement_id AND f.status IN ('loaded', 'held')
 ORDER BY f.file_id
 """
 
 
 def _shared(con: duckdb.DuckDBPyConnection, file: dict[str, Any]) -> list[dict[str, Any]]:
-    """The loaded and held files of the kind whose data `file` has again, wholly or in part."""
+    """The loaded and held files of the kind whose data `file` has again, wholly or in part
+    (never another reading of its own bytes)."""
     if file["kind"] not in ITEMS:
         return []
     result = con.execute(
         SHARED.format(items=ITEMS[file["kind"]][0]),
-        {k: file[k] for k in ("file_id", "kind", "engagement_id")},
+        {k: file[k] for k in ("file_id", "sha256", "kind", "engagement_id")},
     )
     names = [c[0] for c in result.description or []]
     return [dict(zip(names, row, strict=True)) for row in result.fetchall()]

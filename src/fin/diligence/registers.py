@@ -21,7 +21,9 @@ The rows come from `fin.extract.registers.read_registers`. Three steps, called b
 Amount in Rs is stored as filed (before GST); fin does not recompute it from amount and rate. A
 register read with a profile that maps the GST columns (`billing_registers_gst`) stores each sales
 line's IGST, CGST, SGST and Cess in rupees; a blank cell, or no such column, is NULL (not known, not
-zero).
+zero). `booked_on` is the day a bill was booked (its voucher date), `received_on` the goods
+receipt's, `dispatched_on` a sale's dispatch; `reference` is the invoice or sale the line names,
+`gst_total` the GST of a register that prints one figure for it.
 """
 
 from dataclasses import dataclass
@@ -51,14 +53,18 @@ LINE_IDS = ("bill_id", "purchase_id")
 SHOWN = 5
 MASKED = {"customer": "customer", "vendor": "vendor", "handler": "user", "submitted_by": "user"}
 IDS = ("bill_id", "purchase_id", "customer_id", "vendor_id", "invoice_no", "currency")
-DATES = ("contract_start", "contract_end", "service_start", "service_end")
+DATES = (
+    "contract_start", "contract_end", "service_start", "service_end", "booked_on",
+    "dispatched_on", "received_on",
+)  # fmt: skip
 NUMBERS = ("quantity", "rate", "amount", "currency_rate")
-TAXES = ("igst", "cgst", "sgst", "cess")
+TAXES = ("igst", "cgst", "sgst", "cess", "gst_total")
 COLUMNS = (
     "bill_id, purchase_id, customer_id, customer, vendor_id, vendor, location, invoice_no, "
     "contract_start, contract_end, invoice_date, order_type, product, service_start, service_end, "
     "quantity, rate, amount, currency, currency_rate, amount_inr, service_type, handler, "
-    "submitted_by, period, igst, cgst, sgst, cess, product_line"
+    "submitted_by, period, igst, cgst, sgst, cess, product_line, "
+    "booked_on, dispatched_on, received_on, reference, category, gstin, gst_total"
 )
 
 
@@ -83,9 +89,12 @@ class Register:
 def _is_skipped(r: SheetRow, profile: Profile) -> bool:
     """A total row: no invoice date, and a cell named in the profile's `skip`. A dated row is
     always an invoice line, even when a product or party is called "Total"."""
-    if _text(r.cells.get("invoice_date")) is not None:
+    when = r.cells.get("invoice_date")
+    if _text(when) is not None and norm(when) not in profile.skip:
         return False
-    return any(norm(v) in profile.skip for v in r.cells.values() if v is not None)
+    return r.is_named(profile.skip) or any(
+        norm(v) in profile.skip for v in r.cells.values() if v is not None
+    )
 
 
 def _number(field: str, value: Any, profile: Profile, where: str) -> Any:

@@ -3,6 +3,7 @@ would load as; a folder goes through `fin.services.intake`."""
 
 import json
 import shlex
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -126,6 +127,7 @@ def check(
     unit: GivenUnit | None = None,
     sheets: tuple[str, ...] = (),
     swap: bool = False,
+    as_on: date | None = None,
 ) -> dict[str, Any]:
     """`fin ingest <co> <file> --check` (SPEC-23 row 2): what the file would load as, and whether it
     can load now, without loading it. With a kind: the column profile, the period, the unit and
@@ -136,6 +138,7 @@ def check(
     raised with its code and next step, as the load would raise it. Writes nothing to a database."""
     command = f"uv run fin ingest {company} {shlex.quote(str(path))}"
     command += _flags(kind, profile, unit, sheets) + (" --swap-dates" if swap else "")
+    command += f" --as-on {as_on}" if as_on is not None else ""
     if kind in (None, "statements"):
         return _check_statements(run, company, path, unit, sheets) | {"next": command}
     if kind == TABLE:
@@ -143,7 +146,7 @@ def check(
                 "tables": plan(run.root, company, path)}  # fmt: skip
     if not company_db_path(run.root, company).is_file():
         raise EngagementState(no_open_engagement(company, []))
-    shown = profiles.preview(run, company, path, kind, profile, unit, swap)
+    shown = profiles.preview(run, company, path, kind, profile, unit, swap, as_on)
     return {"company": company, "kind": kind, **shown, "next": command}
 
 

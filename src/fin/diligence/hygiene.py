@@ -182,7 +182,9 @@ def unbalanced(
         )
     confirmed = _pl_ledgers(con)
     if not any(
-        names[i] in confirmed or any(norm(names[g]) in PL_GROUPS for g in ancestors(rows, i))
+        names[i] in confirmed
+        or {norm(rows[i].filed_group), norm(rows[i].filed_parent)} & PL_GROUPS
+        or any(norm(names[g]) in PL_GROUPS for g in ancestors(rows, i))
         for i in ledgers
     ):
         out.append(
