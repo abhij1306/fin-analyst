@@ -6,7 +6,8 @@ argument-hint: <company> <question>
 Answer with `fin`: $ARGUMENTS
 
 1. Find the view, then write one SELECT. Columns: `uv run fin schema <company> --table <view>` (without `--table`,
-   every view). Amounts are rupees; a ratio is a fraction.
+   every view). Amounts are rupees, but bank lines are in the account's
+   `currency`: never add two; a ratio is a fraction.
 
    | The question | Read |
    | --- | --- |
@@ -17,7 +18,7 @@ Answer with `fin`: $ARGUMENTS
    | Products; recurring share | `product_revenue`, `revenue_by_class` |
    | Monthly sales, a spike | `sales_lines`, by month of `invoice_date` |
    | Vendors, purchases | `register_lines_current` where kind = 'purchase' |
-   | The part year now running (its period is `FY26-YTD-SEP`) | `stub_figures` (unaudited; never annualise): `current_facts` and `metrics` do not have it |
+   | The part year now running (`fin status` names its period, such as `FY26-YTD-SEP`) | `stub_figures` (unaudited; never annualise): `current_facts` and `metrics` do not have it |
    | Net debt, working capital | `net_debt`, `nwc_year_end` |
    | Overdue receivables, ageing | `customer_collections` |
    | Headcount, top pay | `headcount`, `top_earners` |
@@ -30,8 +31,8 @@ Answer with `fin`: $ARGUMENTS
    - Filter on `period` (`FY25`, `FY26-Q1`, `FY26-H1`), never on `fiscal_year` alone; compare like periods. Never mix
      `standalone` and `consolidated`, nor add `segment` values together (`core` is the business's own revenue).
    - Use a metric when there is one; don't recompute it. All sums and ratios in the SQL.
-   - Select `fact_id` (or `fact_ids`; for a metric join `metric_inputs USING (period, scope, metric)`) so the evidence
-     page has each source.
+   - For a statement figure select `fact_id` (or `fact_ids`; for a metric join `metric_inputs USING (period, scope,
+     metric)`) so the evidence page has each source; a register or ledger view has its file and row instead.
    - Zero rows: check the name and the period (`SELECT DISTINCT`) before saying the data is missing.
 2. `uv run fin sql <company> --question "<question>" --sql "<sql>" --evidence`. On an error report the code and run_id.
 3. Reply with:

@@ -29,7 +29,7 @@ Changing fin's own code, docs or tests: read `src/CLAUDE.md` first.
 The user's plan has usage limits, and everything you read or print counts.
 
 - Never open a company's file in chat, through Drive or with Read, and never copy its content: `fin ingest` reads it.
-  Read pages yourself only when fin could not and the user agrees.
+  Read pages yourself only when fin could not and the user agrees, or for the `/verify` or `/eval` the user asked for.
 - Work from fin's summaries. Do not add `--json`, `--full` or `--limit 0` unless you need every line; a cut list says
   "showing N of M": total or filter it in SQL, and never call it complete.
 - One SQL query that answers the question beats several that explore. `fin schema <co> --table <view>` gives one

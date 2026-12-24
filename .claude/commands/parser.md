@@ -6,7 +6,8 @@ argument-hint: [docling|liteparse|llamaparse|none]
 PDF add-on: $ARGUMENTS
 
 1. `uv run fin parser show`: say what is chosen and whether it is installed.
-2. fin reads PDFs itself; an add-on reads only statement pages fin skips. One at a time:
+2. fin reads PDFs itself; an add-on reads only the statement pages fin skips, and Docling
+   and LlamaParse also a scanned PDF of up to 40 pages. One at a time:
    - **Docling**: on this machine, about 1.4 GB, about 15 seconds a page, 99-100% of figures in our test; not on Intel
      Macs.
    - **LiteParse**: on this machine, about 50 MB, fast; no scanned PDFs.

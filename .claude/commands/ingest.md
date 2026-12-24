@@ -20,7 +20,7 @@ Load files for: $ARGUMENTS
    - Another failure: report the code, the run_id and the next step, and stop.
 2. **Map.** Propose what the label or name supports; below 0.7 confidence say what is unsure in `reason`. Write the
    proposals to a scratch file, never in chat.
-   - Statement labels: `uv run fin review list <company> --json`, accounts from
+   - Statement labels: `uv run fin review list <company> --json` (add `--full` when it says it is cut), accounts from
      `fin map accounts --statement <statement>`; a list of {label, statement, section, account, confidence, reason};
      `fin map propose <company> <file>`. A new account only when none fits (`new_account`: {parent, sign, unit,
      description}).
