@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import load_workbook
 from typer.testing import CliRunner
 
 from fin.actor import CLAUDE, USER
@@ -120,6 +121,10 @@ def test_status_requests_and_the_report_name_the_gap(root: Path) -> None:
         GAP.replace(": Ledger Vouchers", "")
     )
     assert items["trial_balance"]["not_available"] == {}
+    sheet = load_workbook(requests.export(run(root), "acme"))["Requests"]
+    said = {row[0]: row[8] for row in sheet.iter_rows(min_row=4, values_only=True)}
+    assert " ".join(WORDS.split()) in str(said["ledger_vouchers"])
+    assert said["trial_balance"] is None
 
     make(run(root), "acme")
     [report] = (root / "reports" / "acme").rglob("report.md")

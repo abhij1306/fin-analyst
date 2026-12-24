@@ -167,7 +167,8 @@ def test_a_bank_ledger_with_no_statement_needs_a_query(books: duckdb.DuckDBPyCon
         confirm(books, ledger, account, "balance_sheet")
     statement(books, 1, "XX4417", (100, 28, 100, 172), True)
     statement(books, 2, "XX8888", (0, 0, 6000, 6000), True)
-    books.execute("UPDATE bank_statements SET currency = 'USD' WHERE file_id = 2")
+    books.execute("UPDATE bank_statements SET currency = 'USD', period_end = '2025-02-28' "
+                  "WHERE file_id = 2")  # fmt: skip
 
     found = compared(books)
 

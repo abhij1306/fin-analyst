@@ -341,7 +341,7 @@ def format_list(result: dict[str, Any]) -> str:
 
 HEADERS = (
     "Item", "What to send", "Priority", "Status", "Periods wanted", "Periods missing", "Due date",
-    "Files received",
+    "Files received", "Not available",
 )  # fmt: skip
 
 
@@ -362,7 +362,8 @@ def export(run: Run, company: str) -> Path:
         due = r["due_date"].isoformat() if r["due_date"] else None
         sheet.append(
             [r["item"], r["title"], r["priority"], r["status"], ", ".join(r["periods"]),
-             ", ".join(r["missing_periods"]), due, ", ".join([*r["files"], *r["tables"]])]
+             ", ".join(r["missing_periods"]), due, ", ".join([*r["files"], *r["tables"]]),
+             "; ".join(f"{period}: {words}" for period, words in r["not_available"].items())]
         )  # fmt: skip
     folder = exports_dir(run.root, company) / run.run_id
     try:

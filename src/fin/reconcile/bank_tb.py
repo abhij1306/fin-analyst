@@ -10,7 +10,8 @@ less credits plus debits is its closing balance). An account with no ledger is o
 user. A bank ledger with a balance at or above the query threshold and no statement is a line that
 needs a query (level `ledger`). The other cash and bank ledgers no statement is of (cash in hand,
 deposits, smaller balances) and such borrowings are named in a coverage line, never compared. A
-foreign-currency account is not compared (no rate in the trial balance).
+foreign-currency account is not compared (no rate in the trial balance), whatever day its
+statements end.
 Nothing here changes company data to make a line tie.
 """
 
@@ -49,6 +50,10 @@ WHERE s.status = 'loaded' AND s.engagement_id = ? AND b.period_end = ? AND (b.ti
     WHERE f.file_id = b.file_id AND f.check_name = 'bank_tie' AND f.status = 'accepted'))
 QUALIFY row_number() OVER (PARTITION BY b.bank, b.account, b.currency ORDER BY b.file_id DESC) = 1
 ORDER BY b.file_id
+"""
+FOREIGN = """
+SELECT DISTINCT b.account FROM bank_statements b JOIN source_files s USING (file_id)
+WHERE s.status = 'loaded' AND s.engagement_id = ? AND b.currency <> 'INR' ORDER BY 1
 """
 LEDGERS = """
 SELECT any_value(t.sheet), string_agg(t."row", ', ' ORDER BY t."row"), t.ledger,
@@ -164,7 +169,7 @@ def bank_vs_tb(
         lines.append(line)
     taken = {ledger for ledger, _ in chosen.values()}
     free = {name: row for name, row in mine.items() if name not in taken and row[3]}
-    foreign = [s[2] for s in found if s[3] != "INR"]
+    foreign = [a for (a,) in con.execute(FOREIGN, [engagement["engagement_id"]]).fetchall()]
     named = {ledger for ledger, _ in bank_ledger.by_name(con, foreign, set(free)).values()}
     alone = {
         name: row
@@ -173,7 +178,9 @@ def bank_vs_tb(
         and name not in named and not NO_STATEMENT.search(row[5])
     }  # fmt: skip
     lines += [_no_statement(company, row, tb[1], end, not unmapped) for row in alone.values()]
-    lines += _aside(len(foreign), {n: row for n, row in free.items() if n not in alone}, end)
+    lines += _aside(
+        len(found) - len(statements), {n: row for n, row in free.items() if n not in alone}, end
+    )
     return Computed(lines, statements[0][0], tb[0], unmapped)
 
 
