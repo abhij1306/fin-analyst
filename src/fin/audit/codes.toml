@@ -43,8 +43,8 @@ meaning = "A database file is damaged: it is cut short or its bytes were changed
 next = "A company's database: `uv run fin restore <company>` lists its backups; choose one with the user. A shared database: put the newest copy named in the message back in its place"
 
 [E101]
-meaning = "File is unreadable or corrupt, or the path does not exist (the message says where a company's files go: `<data folder>/inbox/<company>/`, lower-case name)"
-next = "When the path does not exist: check it (a company's files go in `inbox/<company>/`) and ingest again. When the file cannot be read: replace it with a good copy and ingest again; the file is in `review/<company>/`"
+meaning = "File is unreadable or corrupt, or the path does not exist"
+next = "When the path does not exist: check it and give the company's folder again. When the file cannot be read: replace it with a good copy and ingest again; the file is in `review/<company>/`"
 
 [E102]
 meaning = "File is password protected"
@@ -335,8 +335,8 @@ meaning = "`fin query export`: the open engagement has no approved query"
 next = "Nothing written. Approve drafts first: `uv run fin query approve <company> <ids>` (or Approve on the deal page's Queries tab)"
 
 [E859]
-meaning = "`fin query export`: a source workbook a query cites cannot be read from the archive, or the export folder cannot be written"
-next = "Nothing left in the export folder. Check the archive file and the data folder's permissions, then export again"
+meaning = "`fin query export`: a source workbook a query cites cannot be read from the archive, or the export folder cannot be written; `fin customers key`: the workbook cannot be written"
+next = "Nothing left in the export folder. Close the file in Excel, check the archive file and the data folder's permissions, then export again"
 
 [E860]
 meaning = "`fin query answer --file`: the reply file is missing, cannot be read or archived, or is not plain text (.txt, .eml, .md) and no `--text` says what it answers"

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import load_workbook
 from typer.testing import CliRunner
 
 from fin.actor import USER
@@ -167,6 +168,27 @@ def test_duplicates_are_proposed_by_token_and_never_merge_until_confirmed(root: 
         root, "SELECT * FROM retention_by_basis WHERE basis = 'customer' AND period = 'FY25'"
     )[0]
     assert (retention["prior_units"], retention["new_units"]) == (3, 1)
+
+
+@pytest.mark.parametrize("typed", ["NA", "n/a", "0", "-", "000", "nil"])
+def test_a_placeholder_id_is_not_an_id(typed: str) -> None:
+    assert not customer_merges._is_id(typed)
+    assert customer_merges._is_id("C-001")
+
+
+def test_the_key_names_each_token_in_a_file_and_prints_only_its_path(root: Path) -> None:
+    customer_merges.find_duplicates(run(root), "acme")
+
+    result = CliRunner().invoke(app, ["customers", "key", "acme"], env={"FIN_DATA_DIR": str(root)})
+
+    path = root / "exports" / "acme" / "customer_key.xlsx"
+    assert result.stdout == f"{path}\n"
+    rows = list(load_workbook(path).worksheets[0].iter_rows(values_only=True))
+    names = {r[0]: r[1] for r in rows[1:]}
+    assert all(names.values())
+    merge = next(r for r in rows if r[0] == "CUST-0002")
+    assert (merge[4], merge[5]) == ("CUST-0001", names["CUST-0001"])
+    assert names["CUST-0001"] not in result.output
 
 
 def test_a_rejected_merge_is_not_proposed_again(root: Path) -> None:

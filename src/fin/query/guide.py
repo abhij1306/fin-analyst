@@ -108,19 +108,19 @@ VIEW_NOTES = {
     },
     "customer_revenue": {
         "about": (
-            "Revenue per customer and period from the sales register, ranked; segment 'all' is "
-            "every segment together."
+            "Revenue per customer and period from the sales register, ranked; segment is core, "
+            "passthrough or non_customer."
         ),
         "example": (
             "SELECT rank, customer, revenue, share FROM customer_revenue WHERE period = 'FY25' "
-            "AND segment = 'all' ORDER BY rank LIMIT 10"
+            "AND segment = 'core' ORDER BY rank LIMIT 10"
         ),
     },
     "customer_concentration": {
         "about": "The share of revenue of the top 1, 5, 10 and 20 customers per period.",
         "example": (
             "SELECT period, customers, top1_share, top5_share, top10_share FROM "
-            "customer_concentration WHERE segment = 'all'"
+            "customer_concentration WHERE segment = 'core'"
         ),
     },
     "customer_collections": {
@@ -143,7 +143,7 @@ VIEW_NOTES = {
         "about": "Revenue per product and period from the sales register.",
         "example": (
             "SELECT product, revenue FROM product_revenue WHERE period = 'FY25' AND segment = "
-            "'all' ORDER BY revenue DESC LIMIT 10"
+            "'core' ORDER BY revenue DESC LIMIT 10"
         ),
     },
     "revenue_by_class": {
@@ -152,7 +152,7 @@ VIEW_NOTES = {
         ),
         "example": (
             "SELECT period, class, recurring, revenue, share FROM revenue_by_class WHERE "
-            "segment = 'all'"
+            "segment = 'core'"
         ),
     },
     "sales_lines": {

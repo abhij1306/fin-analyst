@@ -140,7 +140,7 @@ WHERE explained IS NOT NULL AND explained <> value
 """
 
 
-def _label(description: str) -> str:
+def short_label(description: str) -> str:
     """A short line label from an account description: up to the first bracket, ';', or comma
     before "as", "or", "in", "including" or "net of"."""
     return re.split(r" \(|; |, (?:as|or|in|including|net of) ", description, maxsplit=1)[0]
@@ -170,7 +170,7 @@ def _tree(root: Path) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
         running = statement != "balance_sheet"
         position = len(account_rows) + 1
         account_rows.append(
-            (statement, position, running, parent is None, name, _label(description), unit)
+            (statement, position, running, parent is None, name, short_label(description), unit)
         )
 
     for statement in STATEMENTS:

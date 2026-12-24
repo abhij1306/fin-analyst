@@ -1,14 +1,16 @@
-"""`fin view sync` and `fin view link` (docs/ui.md): the deal page's files in the data folder and
-the artifact they are published to. Only files whose content changed are written and listed, so
-Claude republishes only those to the page's one link."""
+"""`fin view sync` and `fin view link` (docs/ui.md): the deal page's two files in the data folder
+(the page, and `deal.json` with every tab and the time it was read) and the artifact they are
+published to; and the check of its presses against the rows as they are now."""
 
 import json
 from pathlib import Path
 from typing import Any
 
-from fin.audit.errors import DependencyMissing
+from fin.audit.errors import ActionInvalid, DependencyMissing
+from fin.db.conn import utcnow
 from fin.output import escape
 from fin.paths import atomic_write, view_dir
+from fin.view import actions, presses
 from fin.view.tabs import build
 
 PAGE = Path(__file__).with_name("page.html")
@@ -32,31 +34,38 @@ def set_link(root: Path, company: str, url: str) -> None:
     atomic_write(folder / LINK, url + "\n")
 
 
-def _write_if_changed(path: Path, text: str) -> bool:
-    if path.is_file() and path.read_text(encoding="utf-8") == text:
-        return False
-    atomic_write(path, text)
-    return True
-
-
 def sync(root: Path, company: str) -> dict[str, Any]:
-    """Write the page and each tab's JSON; {"dir", "url", "page", "changed": the published paths
-    of the files that changed}. The page is listed when fin's own page changed."""
+    """Write the page and its data; {"dir", "files", "url", "as_of"}. Both files are published each
+    time, so a publish that was missed is made good by the next."""
     tabs = build(root, company)
     folder = view_dir(root, company)
     folder.mkdir(parents=True, exist_ok=True)
-    changed = []
+    as_of = utcnow().isoformat(timespec="seconds") + "Z"
+    data = {"company": company, "as_of": as_of, "tabs": list(tabs.values())}
     page = PAGE.read_text(encoding="utf-8").replace(NAME, escape.html(company))
-    if _write_if_changed(folder / INDEX, page):
-        changed.append(INDEX)
-    names = {"company": company, "tabs": [[name, tab["title"]] for name, tab in tabs.items()]}
-    for name, content in [("deal", names), *tabs.items()]:
-        text = json.dumps(content, ensure_ascii=False, indent=1, default=str) + "\n"
-        if _write_if_changed(folder / f"{name}.json", text):
-            changed.append(f"{name}.json")
+    atomic_write(folder / INDEX, page)
+    atomic_write(folder / presses.DATA, json.dumps(data, ensure_ascii=False, default=str) + "\n")
     return {
         "dir": str(folder),
+        "files": [INDEX, presses.DATA],
         "url": link(root, company),
-        "page": str(folder / INDEX),
-        "changed": changed,
+        "as_of": as_of,
     }
+
+
+def check(root: Path, company: str, texts: list[str]) -> None:
+    """E008 when a press is not one fin takes, or a row it names no longer reads as the page showed
+    it (another proposal or text, or decided since): the user has not seen what it says now."""
+    parsed = [actions.parse(text) for text in texts]
+    tabs = build(root, company, {action.tab for action, *_ in parsed}).values()
+    changed = [
+        text
+        for text, (*_, press) in zip(texts, parsed, strict=True)
+        if not presses.unchanged(press, presses.rows_of(tabs, press.action))
+    ]
+    if changed:
+        raise ActionInvalid(
+            f"changed since it was pressed: {'; '.join(changed)}. Nothing was applied; delete "
+            f"those presses, run `uv run fin view sync {company}`, publish, and ask the user to "
+            "look at them again"
+        )

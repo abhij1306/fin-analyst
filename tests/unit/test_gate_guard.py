@@ -214,3 +214,16 @@ def test_the_hook_asks_when_it_cannot_run_and_is_silent_when_it_can(tmp_path: Pa
     asked = json.loads(broken.stdout)["hookSpecificOutput"]
     assert (broken.returncode, asked["permissionDecision"]) == (0, "ask")
     assert (works.returncode, works.stdout, works.stderr) == (0, "", "")
+
+
+def test_a_press_is_asked_about_even_when_the_page_cannot_be_read() -> None:
+    result = run_hook(bash('uv run fin view apply no-such-company "gate-approve:G2@0123456789ab"'))
+
+    asked = json.loads(result.stdout)["hookSpecificOutput"]
+    assert asked["permissionDecision"] == "ask"
+    assert asked["permissionDecisionReason"].startswith(
+        "gate-approve:G2@0123456789ab: changed since it was pressed, fin will refuse it\n"
+        "Only you take this decision: "
+    )
+    unread = run_hook(bash("uv run fin view apply acme gate-approve:G2"))
+    assert "the presses could not be read against the deal page: E008" in unread.stdout

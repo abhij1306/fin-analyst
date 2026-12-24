@@ -142,7 +142,11 @@ def metric_trace(root: Path, company: str, metric: str, fiscal_year: str) -> dic
             v["scope"]: not_computed(con, company, metric, fiscal_year, v["scope"]) for v in values
         }
     if not values:
-        raise SqlFailed(f"{company} has no metric {metric!r} for {fiscal_year}")
+        raise SqlFailed(
+            f"{company} has no metric {metric!r} for {fiscal_year}. For a line of the statements, "
+            f"read its facts and their sources from `fact_sources` (`fin schema {company} --table "
+            "fact_sources`)"
+        )
     scopes = []
     for entry in values:
         rows = [

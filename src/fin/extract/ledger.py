@@ -425,7 +425,7 @@ def _one_period(path: Path, profile: Profile, periods: dict[str, Any]) -> tuple[
 
 def read_period(path: Path, profile: Profile) -> tuple[date, date] | None:
     """The period `path` states, read with `profile` as `read_table` reads it, without its rows
-    or unit (a data-room plan shows the period before the user is asked the unit); None for a bank
+    or unit (a folder check shows the period before the user is asked the unit); None for a bank
     statement that states none. E807, E808."""
     book = open_workbook(path, data_only=True)
     hit = best(book, [profile])

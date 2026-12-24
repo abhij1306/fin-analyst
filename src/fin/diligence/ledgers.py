@@ -28,6 +28,7 @@ from fin.wording import ledger_rejected, ledger_without_account, unknown_account
 STATEMENTS = ("balance_sheet", "profit_and_loss")
 DEBIT_ROOTS = ("total_assets", "total_financial_assets", "total_non_financial_assets")
 OPEN = ("pending", "proposed")
+NAMED = 20
 
 
 def lineage(accounts: dict[str, Account], name: str) -> list[str]:
@@ -78,15 +79,19 @@ def sync(con: duckdb.DuckDBPyConnection, run_id: str) -> int:
 
 def read(con: duckdb.DuckDBPyConnection, open_only: bool = False) -> list[dict[str, Any]]:
     """The ledgers (only those waiting for a decision when `open_only`), by id, with whether a
-    loaded trial balance (in_tb) and loaded Ledger Vouchers (in_lv) have them."""
+    loaded trial balance (in_tb) and loaded Ledger Vouchers (in_lv) have them, and the `balance`
+    (debit less credit) of the latest trial balance that has it."""
     where = "WHERE m.status IN ('pending', 'proposed')" if open_only else ""
     return remembered_dicts(
         con,
         "SELECT m.*, EXISTS (SELECT 1 FROM trial_balance t JOIN source_files s USING (file_id) "
         "WHERE s.status = 'loaded' AND t.ledger = m.ledger AND t.row_type = 'ledger') AS in_tb, "
         "EXISTS (SELECT 1 FROM ledger_blocks e JOIN source_files s USING (file_id) "
-        "WHERE s.status = 'loaded' AND e.ledger = m.ledger) AS in_lv "
-        f"FROM ledger_accounts m {where} ORDER BY m.ledger_id",
+        "WHERE s.status = 'loaded' AND e.ledger = m.ledger) AS in_lv, b.balance "
+        "FROM ledger_accounts m LEFT JOIN (SELECT ledger, arg_max(balance, period) AS balance FROM "
+        "(SELECT ledger, period, sum(closing_debit - closing_credit) AS balance "
+        "FROM trial_balance_current GROUP BY ALL) GROUP BY ledger) b USING (ledger) "
+        f"{where} ORDER BY m.ledger_id",
     )
 
 
@@ -124,35 +129,33 @@ def _checker(accounts: dict[str, Account]) -> mapping_table.Check:
     return check
 
 
-def _by_group(ledgers: list[dict[str, Any]], proposals: list[Any]) -> list[Any]:
-    """The proposals with each one for a group as one per ledger. E304 for a group with none."""
+def _by_ledger(run: Run, company: str, proposals: list[Any]) -> list[Any]:
+    """The proposals with each one for a Tally group ({group, account, ...}) as one per ledger of
+    that group that is neither confirmed nor proposed by name. E304 for a group with none."""
+    groups = [p for p in proposals if isinstance(p, dict) and "group" in p]
+    if not groups:
+        return proposals
+    waiting = [r for r in list_ledgers(run, company) if r["status"] != "confirmed"]
     out = [p for p in proposals if not (isinstance(p, dict) and "group" in p)]
     named = {p.get("ledger") for p in out if isinstance(p, dict)}
-    for proposal in (p for p in proposals if isinstance(p, dict) and "group" in p):
-        found = [
-            row["ledger"]
-            for row in ledgers
-            if row["group_name"] == proposal["group"]
-            and row["status"] != "confirmed"
-            and row["ledger"] not in named
-        ]
+    for proposal in groups:
+        found = [r["ledger"] for r in waiting if r["group_name"] == proposal["group"]]
         if not found:
             raise InvalidMapping(
-                f"group {str(proposal['group'])[:60]!r} has no ledger waiting for an account "
-                "(`fin map ledgers <company>`); nothing stored"
+                f"no ledger of the group {str(proposal['group'])[:60]!r} waits for an account "
+                f"(`fin map ledgers {company}` lists them with their group)"
             )
         rest = {k: v for k, v in proposal.items() if k != "group"}
-        out += [{"ledger": ledger, **rest} for ledger in found]
+        out += [{"ledger": ledger, **rest} for ledger in found if ledger not in named]
     return out
 
 
 def propose(run: Run, company: str, proposals: list[Any]) -> int:
-    """Store Claude's proposals ({ledger, account, confidence, reason}, or {group, ...} for every
-    ledger of that Tally group still to decide and not named itself) on the ledgers; nothing is
-    confirmed. All or nothing: a bad proposal (E304) stores none. Returns how many were stored."""
+    """Store Claude's proposals ({ledger or group, account, confidence, reason}) on the ledgers;
+    nothing is confirmed. All or nothing: a bad proposal (E304) stores none. Returns how many
+    ledgers have one stored."""
     accounts = load_accounts(run.root)
-    if any(isinstance(p, dict) and "group" in p for p in proposals):
-        proposals = _by_group(list_ledgers(run, company), proposals)
+    proposals = _by_ledger(run, company, proposals)
     return mapping_table.propose(
         run, company, SPEC, proposals, _checker(accounts),
         noted=lambda account: {"statement": accounts[account].statement},
@@ -184,6 +187,32 @@ def found_in(row: dict[str, Any]) -> str:
     """The loaded files that have the ledger: trial balance, vouchers, both or neither ("")."""
     places = (("trial balance", row["in_tb"]), ("vouchers", row["in_lv"]))
     return ", ".join(name for name, present in places if present)
+
+
+def balance_text(row: dict[str, Any]) -> str:
+    """The latest balance in rupees with its side, e.g. `4,512,000.00 Cr`."""
+    if row["balance"] is None:
+        return ""
+    side = " Cr" if row["balance"] < 0 else " Dr" if row["balance"] else ""
+    return f"{abs(row['balance']):,.2f}{side}"
+
+
+def by_group(rows: list[dict[str, Any]], full: bool) -> list[str]:
+    """The ledgers with no proposal yet, a line per Tally group, the largest first, with at most
+    `NAMED` names unless `full`; then how many proposals wait for the user."""
+    groups: dict[str, list[str]] = {}
+    for r in rows:
+        if r["account"] is None:
+            groups.setdefault(r["group_name"] or "no group", []).append(r["ledger"])
+    out = []
+    for group, names in sorted(groups.items(), key=lambda g: -len(g[1])):
+        shown = names if full else names[:NAMED]
+        rest = f"; and {len(names) - len(shown)} more (`--full`)" if len(shown) < len(names) else ""
+        out.append(f"{group} ({len(names)}): {'; '.join(shown)}{rest}")
+    proposed = sum(1 for r in rows if r["account"] is not None)
+    if proposed:
+        out.append(f"{proposed} proposed, waiting for the user (`fin review list --ledgers`)")
+    return out or ["no ledgers waiting"]
 
 
 def format_ledger(row: dict[str, Any]) -> str:

@@ -9,10 +9,11 @@ a test fails when a new table with a source file_id is not listed), its findings
 `source_files` row. The results of runs that read it (`DERIVED`: forensic flags, reconciliation
 and sample lines) stay as they were run and are named with the command that runs them again. The
 files it superseded are loaded again and their superseded findings open again for the user to
-review; a data-room row of the file goes back to planned; the bank checks run again over the
-statements left. Its archived copy and saved bank parse go unless another load uses them.
-Everything is backed up first and one `deletions` audit row is appended (`fin.removal`). An
-approved gate whose inputs change reopens on its own (`fin.diligence.gates`)."""
+review; a folder does not load the file again by itself (`fin.intake.store.forget`); the bank
+checks run again over the statements left. Its archived copy and saved bank parse go unless
+another load uses them. Everything is backed up first and one `deletions` audit row is
+appended (`fin.removal`). An approved gate whose inputs change reopens on its own
+(`fin.diligence.gates`)."""
 
 from pathlib import Path
 from typing import Any

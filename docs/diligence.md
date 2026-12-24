@@ -242,9 +242,9 @@ linked purchase cost); the user accepts it.
 
 ## Ledger mapping and the trial balance checks
 
-- A trial balance load adds its new ledgers as pending. `fin map ledgers <co>` lists them; with a JSON file it stores
-  Claude's proposals (ledger, account, confidence, reason, or `group` in place of `ledger` for every ledger of that
-  Tally group still to decide and not named itself; the account must be a balance sheet or P&L account in
+- A trial balance load adds its new ledgers as pending. `fin map ledgers <co>` lists them by Tally group; with a JSON file
+  (a proposal per ledger, or one for every waiting ledger of a `group`) it stores
+  Claude's proposals (ledger, account, confidence, reason; the account must be a balance sheet or P&L account in
   rupees, else E304). `fin review ... --ledgers` is the user's decision (`--account` chooses another); a confirmed ledger
   is changed only by the user; a rejected ledger stays unmapped until a new proposal (confirming it is E304). A
   confirmed ledger stores its account's statement and side (debit or credit, from the dictionary tree's top lines).
@@ -385,7 +385,9 @@ neither a sales register nor a fixed-asset register is loaded.
   retention, cohorts, price/volume/mix and the customer count.
 - **Duplicates and groups**: `fin customers duplicates <co>` proposes merging customers whose real names match after
   case, punctuation and legal-form words (Pvt, Ltd, LLP, ...) are ignored, or that share a customer id; only tokens
-  and the reason are printed. `fin customers group <co> <file.json>` stores Claude's proposed parent per customer,
+  and the reason are printed (`fin customers key <co>` writes the names, register ids and proposed merges to
+  `exports/<co>/customer_key.xlsx` for the user to open). A placeholder id ("NA", "0", "-") is not an id. `fin customers
+  group <co> <file.json>` stores Claude's proposed parent per customer,
   masked at once (`GROUP-0001`). The user decides both (`fin review ... --merges|--groups`, Mappings; E880); a
   rejected pair is not proposed again, and rejecting a confirmed merge undoes it. A confirmed merge counts one
   customer in every view while each line keeps the token it was filed under; `group_concentration` counts a

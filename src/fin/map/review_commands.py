@@ -7,7 +7,7 @@ from typing import Annotated, Any
 import typer
 
 from fin.actor import from_environment
-from fin.audit.errors import DependencyMissing
+from fin.audit.errors import DependencyMissing, EngagementState
 from fin.audit.logger import Run, execute
 from fin.db.conn import no_company_message
 from fin.diligence import (
@@ -116,27 +116,25 @@ def _list_review_items(
         raise DependencyMissing(no_company_message(company))
     items = _items(run, company, all_items)
     run.pending_review = len(items)
-    echo_rows(items, json_output, _line, "nothing to review", full)
-    if not json_output and company and company_db_path(run.root, company).is_file():
-        _echo_waiting(run, company)
+    waiting = [] if json_output or not company else _waiting(run, company)
+    if items or not waiting:
+        echo_rows(items, json_output, _line, "nothing to review", full)
+    for line in waiting:
+        typer.echo(line)
 
 
-def _echo_waiting(run: Run, company: str) -> None:
-    if waiting := len(list_ledgers(run, company, True)):
-        typer.echo(f"{waiting} ledgers waiting for review: `fin review list {company} --ledgers`")
-    if waiting := len(list_customers(run, company, True)):
-        typer.echo(
-            f"{waiting} customers waiting for a sector: `fin review list {company} --customers`"
-        )
-    if waiting := len(product_classes.list_products(run, company, True)):
-        typer.echo(
-            f"{waiting} products waiting for a revenue class: "
-            f"`fin review list {company} --products`"
-        )
-    if waiting := len(customer_merges.list_merges(run, company, True)):
-        typer.echo(f"{waiting} customer merges waiting: `fin review list {company} --merges`")
-    if waiting := len(customer_groups.list_groups(run, company, True)):
-        typer.echo(f"{waiting} customer groups waiting: `fin review list {company} --groups`")
+def _waiting(run: Run, company: str) -> list[str]:
+    """What waits in the other review kinds, a line per kind with the command that lists it. A kind
+    that needs an engagement has nothing waiting without one."""
+    out = []
+    for kind, spec in reviews.KINDS.items():
+        try:
+            count = len(spec.waiting(run, company))
+        except EngagementState:
+            continue
+        if count:
+            out.append(f"{spec.title}: {count} (`fin review list {company} --{kind}`)")
+    return out
 
 
 def _need_company(company: str | None, flag: str) -> str:

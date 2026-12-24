@@ -12,10 +12,11 @@ runs (at `;`, `&`, `|`, brackets and line ends outside quotes), and each is read
 - a command inside a quoted argument (`bash -c "fin gate approve ..."`), read the same way;
 - Python code that names a gate approval or an FDD finding marked final.
 
-`--help` and reads never ask. It guards an agent that follows CLAUDE.md against a slip; a script
-file it runs is not read. `fin sql --write` refuses the gate approvals and FDD findings tables on
-its own (E806). .claude/settings.json runs this with the project's Python, and asks about every
-command when that cannot start. See docs/product.md §8.
+For `fin view apply` the question names each row pressed on the deal page, with its cells, or says
+that it changed since (`fin.view.presses`). `--help` and reads never ask. It guards an agent that
+follows CLAUDE.md against a slip; a script file it runs is not read. `fin sql --write` refuses the
+gate approvals and FDD findings tables on its own (E806). .claude/settings.json runs this with the
+project's Python, and asks about every command when that cannot start. See docs/product.md §8.
 """
 
 import json
@@ -25,7 +26,10 @@ import sys
 from collections.abc import Iterator
 from itertools import takewhile
 
+from fin.audit.errors import FinError
 from fin.decisions import DECISIONS
+from fin.paths import data_dir
+from fin.view.presses import described
 
 SEPARATORS = ";&|()\n"
 EXPANSION = re.compile(r"[$`]|\{\}")
@@ -131,6 +135,21 @@ def reason_for(command: str) -> str | None:
     return None
 
 
+def pressed(command: str) -> str:
+    """What the presses of a `fin view apply` say, a line each; "" for any other command."""
+    out: list[str] = []
+    for words in segments(command):
+        if any(program(word) in SHELLS for word in words):
+            out += [said for word in words if " " in word.strip() and (said := pressed(word))]
+        elif "view" in words and "apply" in words[words.index("view") :]:
+            company, *presses = words[words.index("apply") + 1 :] or [""]
+            try:
+                out += described(data_dir(), company, presses)
+            except (FinError, OSError, ValueError, KeyError) as exc:
+                out.append(f"the presses could not be read against the deal page: {exc}")
+    return "\n".join(out)
+
+
 def decision(payload: object) -> dict[str, object] | None:
     """The hook output for a payload: an "ask" decision, or None."""
     if not isinstance(payload, dict):
@@ -143,7 +162,9 @@ def decision(payload: object) -> dict[str, object] | None:
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
-            "permissionDecisionReason": f"{reason}: {command}",
+            "permissionDecisionReason": "\n".join(
+                filter(None, (pressed(command), f"{reason}: {command}"))
+            ),
         }
     }
 
