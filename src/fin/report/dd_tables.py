@@ -47,7 +47,8 @@ def _label(period: str, stub: str | None) -> str:
 
 
 def basis_text(data: dict[str, Any]) -> str:
-    """What the report rests on: the periods, the stub and its label, the scope."""
+    """What the report rests on: the periods, the stub and its label, the scope, and the
+    files the company does not have."""
     stub = data["stub"]
     line = (
         f"Engagement periods {', '.join(data['periods'])}; {data['scope']} statements for the "
@@ -59,6 +60,9 @@ def basis_text(data: dict[str, Any]) -> str:
             f"{data['engagement']['stub_end']}) is {UNAUDITED}: it is shown on its own, never "
             "annualised, and is not in the audited base figures or growth."
         )
+    if data["not_available"]:
+        gaps = markdown_text("; ".join(data["not_available"]))
+        line += f" The company does not have these files, as the user said: {gaps}."
     return line
 
 

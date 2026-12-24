@@ -1,6 +1,6 @@
-"""`fin requests list|set|export` (SPEC-22 item 14): the information request list against what the
-open engagement has loaded. The logic is in `fin.diligence.requests`; set and export run through
-`fin.services.requests`."""
+"""`fin requests list|set|not-available|export` (SPEC-22 item 14): the information request list
+against what the open engagement has loaded. The logic is in `fin.diligence.requests` and
+`fin.diligence.unavailable`; the changes and export run through `fin.services.requests`."""
 
 from typing import Annotated
 
@@ -64,6 +64,26 @@ def set_command(
         raise typer.BadParameter("give --due, --received or --not-received")
     actor = from_environment()
     show(service.set_item(data_dir(), company, item, due, received, via="cli", actor=actor))
+
+
+@requests_app.command("not-available")
+def not_available_command(
+    company: Company,
+    kind: Annotated[str, typer.Argument(help="trial_balance or ledger_vouchers.")],
+    period: Annotated[str, typer.Argument(help="A period of the engagement, e.g. FY24.")],
+    words: Annotated[
+        str | None, typer.Option("--words", help="Why there is no such file, in the user's words.")
+    ] = None,
+    withdraw: Annotated[bool, typer.Option("--withdraw", help="Take the record back.")] = False,
+) -> None:
+    """Record that the company has no such file, only when the user says so: gate G1 then passes it
+    and shows the words. A file loaded later takes its place."""
+    if (words is None) != withdraw:
+        raise typer.BadParameter("give --words or --withdraw, one of them")
+    actor = from_environment()
+    show(
+        service.set_not_available(data_dir(), company, kind, period, words, via="cli", actor=actor)
+    )
 
 
 @requests_app.command("export")

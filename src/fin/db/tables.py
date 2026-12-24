@@ -60,6 +60,27 @@ def read(con: duckdb.DuckDBPyConnection) -> Tables:
     return Tables(columns, rules)
 
 
+def _new_needs(table: str, have: dict[str, Column], need: dict[str, Column], out: Behind) -> None:
+    """Add to `out` the columns a table lacks, and those of another type."""
+    for name, column in need.items():
+        if name in have:
+            if have[name].type != column.type:
+                was = f"{have[name].type}, now {column.type}"
+                out.manual.append(f"{table}.{name} was {was}")
+        elif column.required and column.default is None:
+            out.manual.append(f"{table}.{name} is new and every row needs a value")
+        else:
+            out.columns.append((table, name))
+
+
+def _old_needs(table: str, have: dict[str, Column], need: dict[str, Column], out: Behind) -> None:
+    """Add to `out` the columns a table still requires though fin no longer fills them."""
+    for name, column in have.items():
+        now = need.get(name)
+        if column.required and column.default is None and (now is None or not now.required):
+            out.loosened.append((table, name))
+
+
 def behind(found: Tables, wanted: Tables) -> Behind:
     """What `found` lacks to hold what `wanted` does. A column or a rule only `wanted` has is
     never a problem for the rows of `found`, so an added column goes without its NOT NULL. A table
@@ -67,19 +88,8 @@ def behind(found: Tables, wanted: Tables) -> Behind:
     out = Behind([t for t in wanted.columns if t not in found.columns], [], [], [])
     for table in sorted(wanted.columns.keys() & found.columns.keys()):
         have, need = found.columns[table], wanted.columns[table]
-        for name, column in need.items():
-            if name not in have:
-                if column.required and column.default is None:
-                    out.manual.append(f"{table}.{name} is new and every row needs a value")
-                else:
-                    out.columns.append((table, name))
-            elif have[name].type != column.type:
-                was = f"{have[name].type}, now {column.type}"
-                out.manual.append(f"{table}.{name} was {was}")
-        for name, column in have.items():
-            now = need.get(name)
-            if column.required and column.default is None and (now is None or not now.required):
-                out.loosened.append((table, name))
+        _new_needs(table, have, need, out)
+        _old_needs(table, have, need, out)
         for rule in sorted(found.rules[table] - wanted.rules[table]):
             if not rule.startswith("CHECK"):
                 out.manual.append(f"{table} still has the rule {rule}")

@@ -239,6 +239,29 @@ def no_company_message(company: str) -> str:
     )
 
 
+def _no_file(path: Path) -> DependencyMissing:
+    """E001 for a read of a database that is not there."""
+    if path.parent.name == "companies":
+        return DependencyMissing(no_company_message(path.stem))
+    return DependencyMissing(f"database {path} does not exist; run `uv run fin init`")
+
+
+@contextmanager
+def _named_failures(path: Path, write: bool) -> Iterator[None]:
+    """DuckDB's errors of the block as fin's, where fin has one for them (`connect`)."""
+    try:
+        yield
+    except duckdb.InvalidInputException as exc:
+        if not write and "read-only mode" in str(exc):
+            raise ReadOnlyViolation(f"write attempted on read-only connection to {path}") from exc
+        raise
+    except duckdb.Error as exc:
+        problem = _file_problem(path, exc)
+        if problem is None:
+            raise
+        raise problem from exc
+
+
 @contextmanager
 def connect(
     path: Path, *, write: bool = False, retry: LockRetry | None = None, rules: bool = True
@@ -253,9 +276,7 @@ def connect(
     file, and E003 if it cannot be opened for any other reason.
     """
     if not write and not path.is_file():
-        if path.parent.name == "companies":
-            raise DependencyMissing(no_company_message(path.stem))
-        raise DependencyMissing(f"database {path} does not exist; run `uv run fin init`")
+        raise _no_file(path)
     key = str(path.resolve())
     with _writes_lock:
         first = not _open_now[key]
@@ -268,18 +289,8 @@ def connect(
         try:
             if not write:
                 _read_paths[id(con)] = path
-            yield con
-        except duckdb.InvalidInputException as exc:
-            if not write and "read-only mode" in str(exc):
-                raise ReadOnlyViolation(
-                    f"write attempted on read-only connection to {path}"
-                ) from exc
-            raise
-        except duckdb.Error as exc:
-            problem = _file_problem(path, exc)
-            if problem is None:
-                raise
-            raise problem from exc
+            with _named_failures(path, write):
+                yield con
         finally:
             _read_paths.pop(id(con), None)
             _read_versions.pop(id(con), None)

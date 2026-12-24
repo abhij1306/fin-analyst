@@ -4,7 +4,6 @@ receipt and invoice its rule, applied to every one of each, would pair."""
 
 import random
 import re
-from collections.abc import Iterator
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -46,11 +45,11 @@ class Counting:
 
 
 @pytest.fixture
-def seen(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+def seen(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     statements: list[str] = []
     real = duckdb.connect
     monkeypatch.setattr(duckdb, "connect", lambda *a, **k: Counting(real(*a, **k), statements))
-    yield statements
+    return statements
 
 
 def _bank_lines(root: Path, count: int) -> None:

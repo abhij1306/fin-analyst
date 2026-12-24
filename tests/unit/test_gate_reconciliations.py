@@ -297,6 +297,36 @@ def test_the_sales_register_is_compared_with_the_reported_revenue(root: Path) ->
     assert said["ok"]
 
 
+def test_ledgers_inferred_from_the_amounts_do_not_reduce_the_difference(root: Path) -> None:
+    fact(root, "revenue", 765000)
+    write(
+        root,
+        "INSERT INTO ledger_accounts (ledger, status, account, run_id, changed_at) "
+        "VALUES ('Scrap Sales', 'confirmed', 'other_income', 'r', now())",
+    )
+    write(
+        root,
+        "INSERT INTO source_files VALUES (90, 1, 'trial_balance', 'tb.xlsx', 'x', 'a', 'FY25', "
+        "'2024-04-01', '2025-03-31', 'audited', 'p', 'loaded', NULL, 'r', now(), NULL, NULL)",
+    )
+    write(
+        root,
+        "INSERT INTO trial_balance VALUES (90, 'TB', 2, 'FY25', 'ledger', NULL, NULL, "
+        "'Scrap Sales', 0, 200000, 'r', NULL, NULL)",
+    )
+
+    line, cause = go(root, "sales_register_vs_statements")
+
+    assert (line["right_amount"], line["difference"], line["needs_query"]) == (
+        D(765000), D(200000), True,
+    )  # fmt: skip
+    assert "may be: in the register, not in revenue: Scrap Sales ₹200,000.00" in line["note"]
+    assert "inferred from the amounts" in line["note"]
+    assert (cause["level"], cause["needs_query"]) == ("cause", False)
+    [said] = [x for x in g2(root)["checklist"] if "sales_register_vs_statements" in x["text"]]
+    assert not said["ok"]
+
+
 def test_materials_consumed_are_not_compared_without_the_stock_of_both_years(root: Path) -> None:
     write(
         root,

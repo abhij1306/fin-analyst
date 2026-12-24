@@ -95,6 +95,22 @@ def test_the_orderbook_backlog_is_the_unbilled_value_spread_over_its_remaining_t
     assert {usd, "no end date: not spread"} <= notes
 
 
+def test_with_no_billed_figure_in_the_file_the_unbilled_value_is_not_known(full: Path) -> None:
+    with connect(company_db_path(full, "acme"), write=True) as con:
+        con.execute("UPDATE orderbook_lines SET billed = NULL WHERE order_no = 'O-1'")
+    assert sources(full)["orderbook"]["remaining_amount"] == Decimal(1200000 + 500000 + 150000)
+    with connect(company_db_path(full, "acme"), write=True) as con:
+        con.execute("UPDATE orderbook_lines SET billed = NULL")
+
+    ob = sources(full)["orderbook"]
+
+    assert (ob["remaining_amount"], ob["covered_next_year"]) == (None, None)
+    assert ob["unusable_items"] == 4
+    assert [(n["note"], n["items"]) for n in _notes(full) if n["source"] == "orderbook"] == [
+        ("no billed to date in the file: unbilled value not known", 4)
+    ]
+
+
 def _notes(root: Path) -> list[dict[str, Any]]:
     with connect(company_db_path(root, "acme")) as con:
         return visibility.visibility(con, 1)["notes"]

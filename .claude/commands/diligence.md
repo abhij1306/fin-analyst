@@ -80,4 +80,5 @@ commitment, litigation, tax_matter. A transaction needs `books` (sales, purchase
 inquiries, forensic, other. The amount comes from `--adjustment`, `--netdebt-item`, `--recon` or `--query`.
 
 **9. Gates.** `fin gate status <co>`: fix what each failing line says, show the result, ask the user to approve.
-`fin gate approve <co> G1` only on the user's word.
+`fin gate approve <co> G1` only on the user's word. When the user says the company has no trial balance or Ledger
+Vouchers for a period: `fin requests not-available <co> ledger_vouchers FY24 --words "<their words>"`.

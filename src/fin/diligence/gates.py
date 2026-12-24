@@ -77,6 +77,7 @@ from fin.db.rows import fetch_dicts
 from fin.diligence import bank_checks, payroll, tb_checks
 from fin.diligence.engagement import company_database, require_open
 from fin.diligence.gate_inputs import rule_rows
+from fin.diligence.unavailable import NOT_AVAILABLE
 from fin.map.review import open_items, read_pending
 from fin.paths import dictionary_db_path, playbook_path
 from fin.playbook import values
@@ -223,6 +224,7 @@ def _corrected_line(ctx: Context) -> Line:
 
 
 def _data_inputs(ctx: Context) -> dict[str, Any]:
+    added = _rows(ctx, "SELECT account, parent, sign FROM review_accounts ORDER BY account")
     return {
         "periods": _periods(ctx),
         "documents": _rows(ctx, "SELECT doc_id, sha256, status FROM documents ORDER BY doc_id"),
@@ -243,6 +245,7 @@ def _data_inputs(ctx: Context) -> dict[str, Any]:
         **payroll.inputs(ctx),
         **bank_checks.inputs(ctx),
         "rules": rule_rows(ctx.con, "G1"),
+        **({"added accounts": added} if added else {}),
     }
 
 
@@ -543,16 +546,20 @@ def gate_states(run: Run, company: str) -> list[dict[str, str]]:
 
 
 ROUTINE = re.compile(
-    r"has mapped figures for it$|^no (held|mapping items|figures|queries)|every ledger in both$"
+    r"has mapped figures for it$|^no (held|mapping items|figures|queries)|every ledger in both"
     r"|is mapped to an account$|is in a query|confirmed annual by the user$|parse ties"
 )
 """The passing lines a gate's text only counts; any other says what was not checked."""
 
 
+def _notable(text: str) -> bool:
+    return NOT_AVAILABLE in text or not ROUTINE.search(text)
+
+
 def format_gate(gate: dict[str, Any], *, full: bool = False) -> str:
     """The gate's state, its failing lines and what a pass left unchecked; how many pass."""
     lines = gate["checklist"]
-    shown = [x for x in lines if full or not x["ok"] or not ROUTINE.search(x["text"])]
+    shown = [x for x in lines if full or not x["ok"] or _notable(x["text"])]
     passed = sum(1 for x in lines if x["ok"])
     out = [f"{gate['gate']} {gate['title']}: {_state(gate)}; {passed} of {len(lines)} checks pass"]
     out += [f"    {'pass' if x['ok'] else 'FAIL'}: {x['text']}" for x in shown]

@@ -18,12 +18,13 @@ stores recast - booked, so its sides are swapped here (`swapped`) and the row is
 dated in it has no books side: the row shows it missing, with no difference (missing is not zero).
 
 The reconciliations off the ladder add their detail lines as roots, never under a ladder row nor
-over one, so no headline counts them as explained: bank_vs_tb's line per bank account (account),
-bank_vs_ledger's bank lines (transaction), the registers against the reported figures (account), the
-cut-off tests' invoice lines (transaction), orderbook_vs_register's order lines (transaction), the
-GST reconciliations' return-month lines (account), rpt_vs_books' related party lines (party) and
-the walkthrough's exception lines (transaction) and every saved compare check's lines (transaction,
-SPEC-23 row 5), each with its sides as `fin reconcile` names them.
+over one, so no headline counts them as explained: bank_vs_tb's line per bank account or ledger
+(account), bank_vs_ledger's bank lines (transaction), the registers against the reported figures
+(account), the cut-off tests' invoice lines (transaction), orderbook_vs_register's order lines
+(transaction), the GST reconciliations' return-month lines (account), rpt_vs_books' related
+party lines (party) and the walkthrough's exception lines (transaction) and every saved
+compare check's lines (transaction, SPEC-23 row 5), each with its sides as `fin reconcile`
+names them.
 
 A headline row also comes from each reference figure that differs from fin's
 (`reference_comparison`, SPEC-10, state differs: fin - the reference). It has no `item_id` and
@@ -115,7 +116,10 @@ def sources() -> list[tuple[Any, ...]]:
         (gstr2b.NAME, "invoice", TRANSACTION, [], "GSTR-2B", "register", False, False, None),
     ]  # fmt: skip
     beside = [
-        (bank_tb.NAME, "balance", ACCOUNT, "bank statements", TRIAL_BALANCE),
+        *(
+            (bank_tb.NAME, level, ACCOUNT, "bank statements", TRIAL_BALANCE)
+            for level in ("balance", "ledger")
+        ),
         (bank_ledger.NAME, "bank", TRANSACTION, "bank", "books"),
         *((spec.name, "reported", ACCOUNT, "register", "reported") for spec in reported.SPECS),
         *((name, "invoice", TRANSACTION, "register", "not compared") for name in cutoff.NAMES),

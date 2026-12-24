@@ -690,7 +690,8 @@ in code; every company shares them, since a layout belongs to its source system.
   when its kind's required headers are there; optional fields are read when their header is.
 - **fin drafts the profile**: `fin profile propose <co> [file]...` (no file: every one waiting for a profile) reads each file's own headers against the ones it
   knows for each field (`templates/header_names.toml`), names the kind its headers fit (or takes `--kind`), and
-  stores the mapping as `proposed` with a short preview of the load it rolled back: field = header, the headers left
+  stores the mapping as `proposed` with a short preview of the load it rolled back: field = header (headers that are
+  the field's own name are only counted; `fin profile show <name>` has the whole mapping), the headers left
   over, the period, the unit, the row count and totals, and by count the checks that do not tie. A workbook of GST
   returns gives one profile for each return. A file one already maps says so. What cannot be drafted (E106) names
   what is missing; Claude can write that draft
@@ -854,6 +855,12 @@ Concepts:
   (`fin requests set <co> <item> --due YYYY-MM-DD`). A document fin does not load (kind `other`: contracts, MIS, ageings, litigation)
   is received when the user says so (`--received`). The register of the year before the first year in scope is asked for too; `fin requests export <co>` writes it to Excel for the user to
   send. E884 for a list or item that cannot be used.
+- **A file the company does not have**: a period's trial balance or Ledger Vouchers, when the user says so in their own
+  words (`fin requests not-available <co> ledger_vouchers FY24 --words "..."`; `--withdraw` takes it back; the hook asks
+  the user first). Stored with who, the run and the time. G1 passes that requirement and prints "not available:
+  <words>"; `fin status`, `fin requests list` and the report's basis section name the gap. Recording or withdrawing it,
+  or loading the file, reopens G1, and once a file is loaded (or held) the record no longer counts. A check or
+  analysis that needs the file still says it is missing.
 - **Tax readings**: Form 26AS credits and tax audit report items load as disclosure readings ([fdd.md](fdd.md)): 26AS
   beside the TDS ledgers, clause 23 payments beside the books in `rpt_vs_books`.
 - **Headcount**: `fin payroll headcount <co>` gives headcount per snapshot date by the function
@@ -871,8 +878,8 @@ Concepts:
 
 | Gate | Checklist | Unlocks |
 |---|---|---|
-| G1 Ingestion | Statement figures for every annual period, no held documents, no mapping items waiting; with source files, the trial balance checks, payroll unit confirmed and bank parses tied | approving G2 |
-| G2 Reconciliation | No query in draft; every reconciliation whose inputs are loaded (bank to ledger, register to books and to the reported figures, ledger to trial balance) ran on current data, its lines at or above the threshold and the total of the smaller ones queried | `fin adjust accept\|reject` |
+| G1 Ingestion | Statement figures for every annual period, no held documents, no mapping items waiting; with source files, the trial balance checks (a file the user says the company does not have passes, with their words), payroll unit confirmed and bank parses tied | approving G2 |
+| G2 Reconciliation | No query in draft; every reconciliation whose inputs are loaded (bank to ledger, register to books and to the reported figures, ledger to trial balance) ran on current data, its lines at or above the threshold (a bank ledger with no statement too) and the total of the smaller ones queried | `fin adjust accept\|reject` |
 | G3 Recast | With a sales register: the recast ran per period, invoices at or above the threshold that need service dates and have none (not goods) are queried, each period's difference has a `recast` adjustment | `fin engagement close` (with queries or adjustments) |
 
 There is no adjustments gate (owner decision, 2026-11-30). Proposed adjustments, accepted adjustments whose evidence is

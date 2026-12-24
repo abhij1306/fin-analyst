@@ -96,6 +96,15 @@ AS_FILED: dict[str, tuple[str, ...]] = {
     "customer_merges": ("reason", "status", "run_id"),
     "customers": ("status", "sector", "reason", "run_id"),
     "data_requests": ("item", "actor", "run_id"),
+    "unavailable_files": (
+        "kind",
+        "period",
+        "words",
+        "actor",
+        "run_id",
+        "withdrawn_by",
+        "withdrawn_run_id",
+    ),
     "operating_figures": (
         "fiscal_year",
         "period",

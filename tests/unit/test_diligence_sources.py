@@ -62,7 +62,7 @@ def test_ledger_block_without_vouchers_counts_as_in_the_ledger_vouchers(
     assert rows(root, count.format("ledger_entries")) == [(0,)]
     assert rows(root, count.format("ledger_blocks")) == [(1,)]
     with connect(company_db_path(root, "acme")) as con:
-        assert _missing_from_vouchers(con, 1, 2) == []
+        assert _missing_from_vouchers(con, 1, 2) == ([], 0)
 
 
 def test_trial_balance_loads_with_lineage_and_parties_as_filed(root: Path, tmp_path: Path) -> None:

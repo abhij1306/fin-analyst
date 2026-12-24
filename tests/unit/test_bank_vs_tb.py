@@ -146,3 +146,38 @@ def test_a_ledger_with_the_digits_of_two_accounts_is_neither_ones(
 
     assert account_ledgers(books, ["991234"], [both]) == {"991234": both}
     assert account_ledgers(books, ["881234", "1234"], [one, both]) == {}
+
+
+def test_a_bank_ledger_with_no_statement_needs_a_query(books: duckdb.DuckDBPyConnection) -> None:
+    more = (
+        ("Axis Bank", None, "cash", 100000),
+        ("Kotak Bank", None, "cash", 99999),
+        ("Factory", "Cash-in-Hand", "cash", 500000),
+        ("Cash", None, "cash", 500000),
+        ("Lien Fixed Deposit", None, "other_bank_balances", 500000),
+        ("Bank Overdraft", None, "st_borrowings", -500000),
+        ("EEFC 8888", None, "cash", 500000),
+    )
+    for row, (ledger, group, account, net) in enumerate(more, start=20):
+        books.execute(
+            "INSERT INTO trial_balance VALUES (9, 'TB', ?, 'FY25', 'ledger', ?, NULL, ?, ?, "
+            "?, 'r', NULL, NULL)",
+            [row, group, ledger, max(net, 0), max(-net, 0)],
+        )
+        confirm(books, ledger, account, "balance_sheet")
+    statement(books, 1, "XX4417", (100, 28, 100, 172), True)
+    statement(books, 2, "XX8888", (0, 0, 6000, 6000), True)
+    books.execute("UPDATE bank_statements SET currency = 'USD' WHERE file_id = 2")
+
+    found = compared(books)
+
+    [line] = [x for x in found if x["level"] == "ledger"]
+    assert (line["key"], line["kind"], line["left_amount"], line["difference"]) == (
+        "Axis Bank", "right_only", None, D(-100000),
+    )  # fmt: skip
+    assert (line["needs_query"], line["right_source"]) == (True, "tb.xlsx TB!20")
+    assert not any(x.get("needs_query") for x in found if x is not line)
+    [aside] = [x for x in found if x["key"] == "no statement"]
+    for ledger, *_ in more[1:]:
+        assert ledger in aside["note"]
+    assert "Axis Bank" not in aside["note"]

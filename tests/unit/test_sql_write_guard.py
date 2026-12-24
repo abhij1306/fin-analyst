@@ -47,6 +47,7 @@ from fin.query.write import check_write_sql, write_sql
         ("INSERT INTO inquiries VALUES (1, 'tax')", "inquiries"),
         ("DELETE FROM engagement_rates", "engagement_rates"),
         ("DELETE FROM data_requests", "data_requests"),
+        ("DELETE FROM unavailable_files", "unavailable_files"),
     ],
 )
 def test_writes_naming_a_diligence_table_are_refused(tmp_path: Path, sql: str, found: str) -> None:

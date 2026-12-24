@@ -22,11 +22,13 @@ GATE_INPUTS: dict[str, dict[str, tuple[str, ...]]] = {
         "stated_figures": ("value", "reason"),
         "fact_corrections": ("value", "reason"),
         "source_files": ("kind", "period", "sha256", "status"),
+        "unavailable_files": ("kind", "period", "words"),
         "ledger_accounts": ("ledger", "account", "status"),
         "payroll_units": ("unit", "months"),
         "bank_statements": ("ties", "closing_balance", "line_count"),
         "findings": ("check_name", "status"),
         "rule_values": ("value",),
+        "review_accounts": ("account", "parent", "sign"),
     },
     "G2": {
         "accountant_queries": ("question", "status"),

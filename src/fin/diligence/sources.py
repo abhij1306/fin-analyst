@@ -151,6 +151,32 @@ def _covered(table: Table, engagement: dict[str, Any], cal: Calendar) -> tuple[d
     return (year.start, end) if year is not None and year.end == end else (start, end)
 
 
+def _return_period(
+    span: tuple[date, date], engagement: dict[str, Any], cal: Calendar
+) -> str | None:
+    """The engagement period that holds both days of a GST return, else None."""
+    first, last = (period_on(day, engagement, cal) for day in span)
+    return first if first == last else None
+
+
+def _outside(
+    name: str, span: tuple[date, date], period: str | None, engagement: dict[str, Any]
+) -> SourcePeriodInvalid:
+    """E808 for an export whose dates are no period of the engagement."""
+    start, end = span
+    what = f"the fiscal year {period}" if period else "not a full fiscal year"
+    scope = ", ".join(engagement["periods"].split(","))
+    if stub := engagement.get("stub"):
+        scope += (
+            f"; stub {stub}, {engagement['stub_start'].isoformat()} to "
+            f"{engagement['stub_end'].isoformat()}"
+        )
+    return SourcePeriodInvalid(
+        f"{name}: its header gives {start.isoformat()} to {end.isoformat()} ({what}), which is "
+        f"not a period of the open engagement ({scope}). Nothing loaded"
+    )
+
+
 def period_of_file(
     span: tuple[date, date], engagement: dict[str, Any], cal: Calendar, name: str, kind: str = ""
 ) -> tuple[str, str]:
@@ -159,7 +185,6 @@ def period_of_file(
     defines one in `cal` (`fin.periods`: a long first year, a change of year end; a defined year it
     overlaps gives way there, and the load holds the file, `fin.period_conflicts`). E808 unless it
     is a year in scope or exactly the stub, or, for a GST return, whole months of one of them."""
-    periods = engagement["periods"].split(",")
     start, end = span
     stub = engagement.get("stub")
     if stub and (start, end) == (engagement["stub_start"], engagement["stub_end"]):
@@ -170,23 +195,12 @@ def period_of_file(
         year = define_year(cal, (start, end), name, SourcePeriodInvalid)
     period = year.label if year is not None and year.kind == "year" else None
     if period is None and kind == "gst" and whole:
-        first, last = (period_on(day, engagement, cal) for day in (start, end))
-        period = first if first == last else None
+        period = _return_period(span, engagement, cal)
         if period is not None and period == stub:
             return period, "unaudited"
-    if period is not None and period in periods:
+    if period is not None and period in engagement["periods"].split(","):
         return period, "audited"
-    what = f"the fiscal year {period}" if period else "not a full fiscal year"
-    scope = ", ".join(periods)
-    if stub:
-        scope += (
-            f"; stub {stub}, {engagement['stub_start'].isoformat()} to "
-            f"{engagement['stub_end'].isoformat()}"
-        )
-    raise SourcePeriodInvalid(
-        f"{name}: its header gives {start.isoformat()} to {end.isoformat()} ({what}), which is "
-        f"not a period of the open engagement ({scope}). Nothing loaded"
-    )
+    raise _outside(name, span, period, engagement)
 
 
 def _load_payroll(
@@ -241,6 +255,11 @@ def _parts(
         yield Part(table, (period, basis, *span, read), table.headers, [*table.said, *said])
 
 
+def _waiting(added: int, what: str, command: str) -> list[str]:
+    """The line that says how many new names wait for the user's mapping; none when none do."""
+    return [f"{added} new {what} (`fin map {command}`)"] if added else []
+
+
 def _load_source(
     run: Run,
     company: str,
@@ -257,11 +276,7 @@ def _load_source(
     if kind == "trial_balance":
         lines = books_load.load_tb(run, company, con, content, file)
         added = ledgers.sync(con, run.run_id)
-        if added:
-            lines.append(
-                f"{added} new ledgers waiting for an account (`fin map ledgers {company}`)"
-            )
-        return lines
+        return lines + _waiting(added, "ledgers waiting for an account", f"ledgers {company}")
     if kind == "payroll":
         return _load_payroll(run, company, con, content, file, masker)
     if kind == "orderbook":
@@ -279,11 +294,8 @@ def _load_source(
     if kind == "stock":
         insert_rows(con, "stock_lines", stock.rows(content, file, run.run_id), stock.COLUMNS)
         lines = stock.summary(con, file)
-        if added := stock_groups.sync(con, run.run_id):
-            lines.append(
-                f"{added} new stock groups waiting for a class (`fin map stock {company}`)"
-            )
-        return lines
+        added = stock_groups.sync(con, run.run_id)
+        return lines + _waiting(added, "stock groups waiting for a class", f"stock {company}")
     if kind == "fixed_assets":
         values = fixed_assets.rows(content, file, run.run_id)
         insert_rows(con, "fixed_asset_lines", values, fixed_assets.COLUMNS)
@@ -296,14 +308,9 @@ def _load_source(
         record(run, company, con, swaps, where, [file["file_id"]], file["file_id"])
         lines.extend(hygiene.date_swap_line(swaps, company))
         added = customers.sync(con, run.run_id)
-        if added:
-            lines.append(
-                f"{added} new customers waiting for a sector (`fin map customers {company}`)"
-            )
-        if added := product_classes.sync(con, run.run_id):
-            lines.append(
-                f"{added} new products waiting for a revenue class (`fin map products {company}`)"
-            )
+        lines += _waiting(added, "customers waiting for a sector", f"customers {company}")
+        added = product_classes.sync(con, run.run_id)
+        lines += _waiting(added, "products waiting for a revenue class", f"products {company}")
         return lines
     return books_load.load_lv(run, company, con, content, file, tb)
 

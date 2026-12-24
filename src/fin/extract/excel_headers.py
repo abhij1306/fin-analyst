@@ -41,25 +41,25 @@ _NOTES_SHEET = re.compile(r"^notes?\b")
 _NOTES_TITLE = re.compile(
     r"^notes?\s+(?:to|forming|on|annexed)\b|^notes?\s*(?:no\.?\s*)?[-:]?\s*\d"
 )
-_TITLE_START = re.compile(
-    r"^(?:(?:the|standalone|consolidated|audited|unaudited|provisional|abridged)\s+)*"
-    r"(?:statement\s+of|balance\s*sheet|cash\s*flow|profit|income\s+statement)"
+_BEFORE_TITLE = re.compile(
+    r"^(?:(?:the|standalone|consolidated|audited|unaudited|provisional|abridged)\s+)+"
 )
+_TITLE_START = re.compile(r"statement\s+of|balance\s*sheet|cash\s*flow|profit|income\s+statement")
 _NUMBERED = re.compile(r"^\d{1,2}[a-z]?\s*[.):-]?\s+[a-z]")
 _POLICIES = re.compile(r"\bsignificant accounting policies\b")
 _STILL_FACE = re.compile(
     r"\bearnings?\b|\bcomprehensive\b|attributable|reclassified|discontinu|\btax\b"
 )
-_RESULT = re.compile(
-    r"^(?:net )?(?:profit|loss|surplus|deficit)\b.*\b(?:year|period|after tax)"
-    r"|\bper (?:equity )?share\b|^total comprehensive"
+_RESULTS = (
+    re.compile(r"^(?:net )?(?:profit|loss|surplus|deficit)\b.*\b(?:year|period|after tax)"),
+    re.compile(r"\bper (?:equity )?share\b"),
+    re.compile(r"^total comprehensive"),
 )
 _CASH_END = re.compile(r"\bclosing\b|\b(?:end|close) of\b")
 _BODY = {
     "balance_sheet": re.compile(r"^(?:equity and liabilities|assets|sources of funds)$", re.M),
     "profit_and_loss": re.compile(
-        r"^(?:revenue from operations|revenue|(?:net )?sales|turnover)\b.*\n(?:.*\n)*other income",
-        re.M,
+        r"^(?:revenue|(?:net )?sales|turnover)\b.*^other income", re.M | re.S
     ),
 }
 _CONTINUED = re.compile(r"\bcont(?:inued|d)?\b")
@@ -129,6 +129,11 @@ def no_saved_value(cell: Any, formulas: Worksheet) -> bool:
     return str(formulas.cell(cell.row, cell.column).value).startswith("=")
 
 
+def holds_figure(cell: Any, formulas: Worksheet) -> bool:
+    """Whether a cell holds a figure, or a formula that would give one."""
+    return is_figure(cell.value) or no_saved_value(cell, formulas)
+
+
 def statement_in(text: str) -> str | None:
     """The statement a sheet holds, from its name and title rows (lower case)."""
     return next((s for s, pattern in _STATEMENTS if pattern.search(text)), None)
@@ -152,14 +157,20 @@ def _titled(text: str) -> str | None:
     return next((s for s, pattern in _TITLES if pattern.search(text)), None)
 
 
+def _cells_below(row: Iterable[Any], found: list[Table], lines: list[_Line]) -> list[Any]:
+    """The row's cells in the period columns named so far; all of them when none is named."""
+    columns = {c for line in lines for c in line.periods}
+    if found:
+        columns |= set(found[-1].periods)
+    return [c for c in row if not columns or c.column in columns]
+
+
 def tables(sheet: Worksheet, formulas: Worksheet, cal: Calendar) -> tuple[list[Table], list[str]]:
     """The sheet's tables, top to bottom, and the texts above its first figures. A table's header is
     the row naming the most periods above its first figures (the last of equals), so a title
     row "As at 31 March 2025" is not one."""
     rows = list(sheet.iter_rows())
-    figures = {
-        c.column for r in rows for c in r if is_figure(c.value) or no_saved_value(c, formulas)
-    }
+    figures = {c.column for r in rows for c in r if holds_figure(c, formulas)}
     found: list[Table] = []
     lines: list[_Line] = []
     uncovered: list[int] = []
@@ -167,10 +178,8 @@ def tables(sheet: Worksheet, formulas: Worksheet, cal: Calendar) -> tuple[list[T
     first = len(rows)
     for n, row in enumerate(rows, start=1):
         periods = _periods_in(row, figures, cal)
-        columns = {c for line in lines for c in line.periods}
-        columns |= set(found[-1].periods) if found else set()
-        cells = [c for c in row if not columns or c.column in columns]
-        if periods or not any(is_figure(c.value) or no_saved_value(c, formulas) for c in cells):
+        cells = _cells_below(row, found, lines)
+        if periods or not any(holds_figure(c, formulas) for c in cells):
             line = _Line(n, _texts([row]), periods)
             if found and not periods and face.notes_begin(" ".join(line.texts[:2])):
                 found[-1].last = n - 1
@@ -214,7 +223,7 @@ class _Face:
         label = normalize_label(text)
         self.lines.add(label)
         if self.statement == "profit_and_loss":
-            self.complete |= _RESULT.search(label) is not None
+            self.complete |= any(result.search(label) for result in _RESULTS)
         elif self.statement == "cash_flow":
             self.complete |= _CASH_END.search(label) is not None
         elif self.statement == "balance_sheet" and label.startswith("total"):
@@ -263,6 +272,24 @@ def _periods_in(
     return {column: end for column, end in ends if end is not None}
 
 
+def _first_table(name: str, rows: list[Any], header: _Line) -> Table:
+    """The sheet's first table: its title is every text above the header."""
+    title = [name, *_texts(rows[: header.row - 1])]
+    statement = _of_sheet(title)
+    if len({s for t in title for s, pattern in _STATEMENTS if pattern.search(t.lower())}) > 1:
+        statement = _of_body(rows[header.row :]) or statement
+    return Table(title, 1, header.row, len(rows), header.periods, statement, title)
+
+
+def _title_among(above: list[_Line], before: Table) -> tuple[str, _Line] | None:
+    """The nearest line above a header that names a statement, with the statement. Under notes it
+    must start as a title does."""
+    named = next(((s, line) for line in reversed(above) if (s := _named(line))), None)
+    if before.statement == NOTES and named is not None and not _is_title(named[1]):
+        return None
+    return named
+
+
 def _add_table(found: list[Table], name: str, rows: list[Any], lines: list[_Line]) -> None:
     """Add the table whose header is in `lines` (the rows without figures above a figure row). After
     the first table, a repeated header with no title of its own goes on with the table above."""
@@ -272,17 +299,11 @@ def _add_table(found: list[Table], name: str, rows: list[Any], lines: list[_Line
         return
     header = max(headers, key=lambda line: (len(line.periods), line.row))
     if not found:
-        title = [name, *_texts(rows[: header.row - 1])]
-        statement = _of_sheet(title)
-        if len({s for t in title for s, pattern in _STATEMENTS if pattern.search(t.lower())}) > 1:
-            statement = _of_body(rows[header.row :]) or statement
-        found.append(Table(title, 1, header.row, len(rows), header.periods, statement, title))
+        found.append(_first_table(name, rows, header))
         return
     above, before = [line for line in lines if line.row < header.row], found[-1]
-    named = next(((s, line) for line in reversed(above) if (s := _named(line))), None)
+    named = _title_among(above, before)
     texts = [text for line in above for text in line.texts]
-    if before.statement == NOTES and named is not None and not _is_title(named[1]):
-        named = None
     body = None if found[0].statement == NOTES else _of_body(rows[header.row :])
     read = {table.statement for table in found}
     if (named is None or named[0] == NOTES) and body and body not in read:
@@ -320,7 +341,7 @@ def _is_header(line: _Line) -> bool:
 
 def _is_title(line: _Line) -> bool:
     """Whether a line starts as a statement's title does (a policy that names one does not)."""
-    return any(_TITLE_START.match(text_of(text)) for text in line.texts)
+    return any(_TITLE_START.match(_BEFORE_TITLE.sub("", text_of(text))) for text in line.texts)
 
 
 def _of_body(rows: list[Any]) -> str | None:

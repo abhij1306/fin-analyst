@@ -63,6 +63,7 @@ from fin.extract.excel_headers import (
     columns_of,
     figures_above,
     has_figures,
+    holds_figure,
     is_figure,
     label_of,
     no_saved_value,
@@ -269,44 +270,56 @@ def parse_number(value: Any, where: str) -> tuple[str, Decimal]:
     return text, number
 
 
+def _no_table(reader: _Reader, sheet: Worksheet, title: list[str]) -> None:
+    """Hold a sheet with no table when the text above its figures names a statement (E202: no
+    period header); leave it out otherwise."""
+    statement = statement_in(" ".join(title).lower())
+    figures = any(is_figure(c.value) for row in sheet.iter_rows() for c in row)
+    if statement and figures:
+        error = PeriodsNotDetected(
+            f"{reader.where(sheet)}: no header row with periods such as 31.03.2025 or FY25"
+        ).with_context(sheet=sheet.title, lines=top_lines(title[1:]))
+        reader.held.append(HeldSheet(sheet.title, statement, error))
+    elif len(title) > 1 or figures:
+        reader.skipped.append(sheet.title)
+        if len(title) <= _A_COVER:
+            reader.titles.append((sheet.title, " ".join(title[1:])))
+
+
+def _table_or_held(
+    reader: _Reader, sheet: Worksheet, formulas: Worksheet, table: Table, before: str | None
+) -> list[list[ExcelValue]]:
+    """The table's values, as a list of one; empty when its unit or its periods cannot be told
+    (kept in `no_unit` or `held`). `before`: the statement of the table above it."""
+    try:
+        return [_table_values(reader, sheet, formulas, table)]
+    except UnitNotDetected as exc:
+        reader.no_unit.append(exc)
+    except PeriodsNotDetected as exc:
+        exc.context = {"sheet": sheet.title, "lines": top_lines(table.title)} | (exc.context or {})
+        reader.held.append(HeldSheet(sheet.title, str(table.statement or before), exc))
+    return []
+
+
 def _sheet_values(reader: _Reader, sheet: Worksheet, formulas: Worksheet) -> list[list[ExcelValue]]:
-    """The values of each table of one sheet. A sheet with none is held when the text above its
-    figures names a statement (E202: no period header), and left out otherwise."""
+    """The values of each table of one sheet; notes are left out."""
     found, title = tables(sheet, formulas, reader.cal)
     if not found:
-        statement = statement_in(" ".join(title).lower())
-        figures = [c for row in sheet.iter_rows() for c in row if is_figure(c.value)]
-        if statement and figures:
-            error = PeriodsNotDetected(
-                f"{reader.where(sheet)}: no header row with periods such as 31.03.2025 or FY25"
-            ).with_context(sheet=sheet.title, lines=top_lines(title[1:]))
-            reader.held.append(HeldSheet(sheet.title, statement, error))
-        elif len(title) > 1 or figures:
-            reader.skipped.append(sheet.title)
-            if len(title) <= _A_COVER:
-                reader.titles.append((sheet.title, " ".join(title[1:])))
+        _no_table(reader, sheet, title)
         return []
-    out = []
+    out: list[list[ExcelValue]] = []
     if len(found[0].above) >= _A_TABLE and found[0].statement != NOTES:
         error = figures_above(found[0], reader.where(sheet))
         reader.held.append(HeldSheet(sheet.title, str(found[0].statement), error))
     for n, table in enumerate(found):
         before = found[n - 1].statement if n else None
         if table.statement == NOTES or (table.statement is None and before in (None, NOTES)):
-            part = f" from row {table.top}" if n else ""
-            if not n or has_figures(sheet, table):
-                reader.skipped.append(f"{sheet.title}{part}")
+            if n == 0:
+                reader.skipped.append(sheet.title)
+            elif has_figures(sheet, table):
+                reader.skipped.append(f"{sheet.title} from row {table.top}")
             continue
-        try:
-            out.append(_table_values(reader, sheet, formulas, table))
-        except UnitNotDetected as exc:
-            reader.no_unit.append(exc)
-        except PeriodsNotDetected as exc:
-            exc.context = {"sheet": sheet.title, "lines": top_lines(table.title)} | (
-                exc.context or {}
-            )
-            statement = str(table.statement or before)
-            reader.held.append(HeldSheet(sheet.title, statement, exc))
+        out += _table_or_held(reader, sheet, formulas, table, before)
     return out
 
 
@@ -359,6 +372,13 @@ def _table_values(
     return found
 
 
+def _signs_off(text: str, after_figures: bool, has_figure: bool) -> bool:
+    """Whether a row's text begins the signatures under a statement."""
+    if after_figures and _SIGNED.search(text):
+        return True
+    return not has_figure and _SIGNED_OFF.search(text) is not None
+
+
 @dataclass(frozen=True)
 class _Body:
     """The rows under one table's header."""
@@ -380,9 +400,7 @@ class _Body:
             " ".join(str(c.value) for c in row if isinstance(c.value, str)).lower() for row in lines
         ]
         for n, (row, text) in enumerate(zip(lines, texts, strict=True)):
-            if (n > last and _SIGNED.search(text)) or (
-                n not in figured and _SIGNED_OFF.search(text)
-            ):
+            if _signs_off(text, n > last, n in figured):
                 self.reader.titles.extend((self.sheet.title, t) for t in texts[n:] if t)
                 break
             label = label_of(row, min(self.columns))
@@ -401,9 +419,7 @@ class _Body:
         return found
 
     def _holds_figure(self, cell: Any) -> bool:
-        return cell.column in self.columns and (
-            is_figure(cell.value) or no_saved_value(cell, self.formulas)
-        )
+        return cell.column in self.columns and holds_figure(cell, self.formulas)
 
     def _filled(self, row: tuple[Any, ...]) -> list[Any]:
         """The row's value-column cells that hold a value (an audit status such as "(Unaudited)"

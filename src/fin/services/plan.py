@@ -21,7 +21,7 @@ from fin import reconcile
 from fin.audit.errors import RecastCannotRun, SavedCheckFailed
 from fin.audit.logger import Run
 from fin.checks.sql import Lines
-from fin.diligence import gates
+from fin.diligence import gates, unavailable
 from fin.diligence.engagement import company_database
 from fin.forensic.status import state_text, status_rows
 from fin.playbook import values
@@ -139,11 +139,13 @@ def plan(run: Run, company: str) -> dict[str, Any]:
         ctx = gates.context(con, run.root, company)
         engagement = ctx.engagement
         recs = reconciliations(con, run.root, company, engagement)
+        gaps = unavailable.in_force(con, engagement["engagement_id"])
         forensic = [_forensic(r) for r in status_rows(con, run.root, company, engagement)]
     return {
         "company": company,
         "engagement_id": engagement["engagement_id"],
         "periods": periods_of(engagement),
+        "not_available": unavailable.summary(gaps),
         "reconciliations": recs,
         "forensic": forensic,
     }
@@ -152,9 +154,10 @@ def plan(run: Run, company: str) -> dict[str, Any]:
 def format_plan(data: dict[str, Any], full: bool = True) -> list[str]:
     """The plan as text: a line per reconciliation, the recast and each test per period, or without
     `full` a line per state (`grouped`)."""
+    gaps = [data["not_available"]] if data["not_available"] else []
     if not full:
-        return _short(data)
-    lines = ["reconciliations and the recast:"]
+        return [*gaps, *_short(data)]
+    lines = [*gaps, "reconciliations and the recast:"]
     for row in data["reconciliations"]:
         lines.append(f"  {row['name']} {row['period']}: {said(row)}")
     lines.append("forensic tests:")
@@ -196,6 +199,7 @@ def grouped(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     if waiting:
         found[NOT_RUN] = waiting
     return {
+        "not_available": data["not_available"],
         "reconciliations": {state: _named(names) for state, names in recs.items()},
         "forensic": found,
     }
