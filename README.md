@@ -58,7 +58,7 @@ them is your call.
 Open Claude Code in this folder (`claude`) and ask it to set up a deal for a company. It loads the documents with
 `fin`, publishes the company's deal page to claude.ai and gives you the link. The page has six tabs: **Overview**
 (what is loaded and waiting, findings, gates), **Mappings**, **Statements**, **Bridge**, **Differences** and
-**Queries**. Tick rows and press Confirm, Accept, Approve and the rest; then say "apply my presses" in Claude Code,
+**Queries**. Tick rows (or filter and take them all) and press Confirm, Accept, Approve and the rest; then say "apply my presses" in Claude Code,
 which asks you once before fin records them. fin sends nothing: you send queries yourself, and only you approve
 gates and mark findings final. Ledger drill-downs, settings (playbook rules: `uv run fin playbook list`) and setup
 are in chat. More: [docs/ui.md](docs/ui.md).
@@ -102,6 +102,6 @@ Every change goes through `fin`, which backs up the database first and records t
 | [docs/client-handoff.md](docs/client-handoff.md), [docs/eval-kinds.md](docs/eval-kinds.md) | For the client's Claude agent: install, load, the golden eval, what to send back |
 | [docs/errors.md](docs/errors.md) | Error codes: what each means and what to do |
 | [docs/development.md](docs/development.md) | Where code lives and how to extend fin |
-| `CLAUDE.md` | Rules for Claude Code in this repo |
+| `CLAUDE.md`, `src/CLAUDE.md` | Rules for Claude Code: using fin; changing it |
 
 A failing command prints an error code and a run id; look the code up in [docs/errors.md](docs/errors.md).
