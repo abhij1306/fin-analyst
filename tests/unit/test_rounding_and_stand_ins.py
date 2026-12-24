@@ -47,7 +47,7 @@ def test_the_service_day_split_is_rounded_once_the_same_way(
         company, 1, "sales", date(2025, 3, 31), date(2025, 3, 1), date(2025, 4, 30)
     )
 
-    assert row[10] == Decimal("50.01")
+    assert row["share"] == Decimal("50.01")
     assert company.execute("SELECT day_share(-100.01, 1, 2)").fetchone() == (Decimal("-50.01"),)
 
 

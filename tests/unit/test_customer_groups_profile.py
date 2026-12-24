@@ -184,7 +184,8 @@ def test_customers_with_one_gstin_are_proposed_from_the_registers_and_a_customer
         )
         con.execute(
             "INSERT INTO plain.cust_master SELECT *, '27ZZZZZ1009Z1Z5' FROM (VALUES "
-            "('CUST-0005', ?), ('CUST-0001', 'URP'), ('CUST-0003', 'URP'), ('CUST-0999', ?))",
+            "((SELECT real_value FROM mask_values WHERE token = 'CUST-0005'), ?), "
+            "('CUST-0001', 'URP'), ('CUST-0003', 'URP'), ('CUST-0999', ?))",
             [one.lower(), two],
         )
         con.execute(

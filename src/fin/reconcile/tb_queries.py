@@ -72,17 +72,32 @@ def _other_halves(
 
 
 def _earlier_query(
-    con: duckdb.DuckDBPyConnection, engagement_id: int, period: str, line: dict[str, Any]
+    con: duckdb.DuckDBPyConnection,
+    engagement_id: int,
+    period: str,
+    line: dict[str, Any],
+    now: dict[str, tuple[Any, Any]],
 ) -> int | None:
+    """The query an earlier run raised on the line as it is. One not sent yet that also asks about
+    another account is reused only while that account's figures (`now`) are the same too: its words
+    give them."""
     row = con.execute(
-        "SELECT i.query_id FROM recon_items i JOIN recon_runs r USING (recon_id) "
+        "SELECT i.query_id, i.recon_id, q.status FROM recon_items i "
+        "JOIN recon_runs r USING (recon_id) "
         "JOIN accountant_queries q ON q.query_id = i.query_id AND q.status <> 'withdrawn' "
         "WHERE r.engagement_id = ? AND r.name = ? AND r.period = ? AND i.account = ? "
         "AND i.left_amount IS NOT DISTINCT FROM ? AND i.right_amount IS NOT DISTINCT FROM ? "
         "AND i.query_id IS NOT NULL ORDER BY r.recon_id DESC LIMIT 1",
         [engagement_id, NAME, period, line["account"], line["left_amount"], line["right_amount"]],
     ).fetchone()
-    return row[0] if row else None
+    if row is None or row[2] not in ("draft", "approved"):
+        return row[0] if row else None
+    asked = con.execute(
+        "SELECT account, left_amount, right_amount FROM recon_items WHERE query_id = ? "
+        "AND recon_id = ?",
+        row[:2],
+    ).fetchall()
+    return row[0] if all(now.get(a) == (left, right) for a, left, right in asked) else None
 
 
 def save(
@@ -106,6 +121,8 @@ def save(
     halves = _other_halves(
         con, company, [x for x in lines if x["kind"] not in ("matched", "unmapped")]
     )
+    figures = [x for x in lines if x["kind"] != "unmapped"]
+    now = {x["account"]: (x["left_amount"], x["right_amount"]) for x in figures}
     for line in lines:
         line["needs_query"] = (
             not unmapped
@@ -116,9 +133,8 @@ def save(
         if not line["needs_query"]:
             continue
         half = halves.get(line["account"])
-        line["query_id"] = _earlier_query(con, engagement_id, period, line) or (half or {}).get(
-            "query_id"
-        )
+        earlier = _earlier_query(con, engagement_id, period, line, now)
+        line["query_id"] = earlier or (half or {}).get("query_id")
         if line["query_id"] is not None:
             if line["query_id"] not in (*drafted, *kept):
                 kept.append(line["query_id"])

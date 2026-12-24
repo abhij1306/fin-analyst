@@ -108,8 +108,7 @@ def _rows(
 ) -> list[dict[str, Any]]:
     """The register lines in the window (`inside`), and those outside it whose goods moved or bill
     was booked on the other side of the year end."""
-    rows = fetch_dicts(con, _SELECT, [year_end, engagement_id, kind, start, end])
-    return rows if any(row["inside"] for row in rows) else []
+    return fetch_dicts(con, _SELECT, [year_end, engagement_id, kind, start, end])
 
 
 def _applies(name: str) -> Any:
@@ -225,7 +224,7 @@ def _compute(name: str) -> Any:
             | {"party": party, "line_date": min(r["day"] for r in found)}
             for (number, party, how), found in flagged.items()
         ]
-        lines += _coverage(con, engagement, window, end, [r for r in rows if r["inside"]])
+        lines += _coverage(con, engagement, window, end, rows)
         return Computed(lines, min(r["file_id"] for r in rows), None)
 
     return compute
@@ -256,9 +255,10 @@ def _coverage(
     end: date,
     rows: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """The not_reconciled lines: what the window could not test."""
+    """The not_reconciled lines: what the window could not test (`rows`: every line read)."""
     out = []
-    undated = [row for row in rows if not _tested(row)]
+    inside = [row for row in rows if row["inside"]]
+    undated = [row for row in inside if not _tested(row)]
     if undated:
         nothing = len(undated) == len(rows)
         moved = "dispatch" if window.kind == "sales" else "booking"
@@ -272,7 +272,7 @@ def _coverage(
                 None,
                 kind="not_reconciled",
                 note=f"not tested: no {moved} or service date on {'any' if nothing else ''}"
-                f"{'' if nothing else len(undated)} of the {len(rows)} {window.kind} register "
+                f"{'' if nothing else len(undated)} of the {len(inside)} {window.kind} register "
                 "lines in the window",
             )
         )

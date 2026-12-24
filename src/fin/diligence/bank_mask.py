@@ -95,13 +95,14 @@ def account_ledgers(
     con: duckdb.DuckDBPyConnection, accounts: list[str], ledgers: list[str]
 ) -> dict[str, str]:
     """account (as fin stores it: its token) -> the only ledger whose name has its number: the same
-    last digits, four or more of them, as a bank prints a masked account."""
+    last digits, four or more of them, as a bank prints a masked account. A ledger that has the
+    digits of two accounts is neither's."""
     numbers = {token: number for number, token in Masker(con, "").accounts().items()}
     found = {
         account: [n for n in ledgers if _same_tail(numbers.get(account, account), n)]
         for account in accounts
     }
-    named = [names[0] for names in found.values() if len(names) == 1]
+    named = [name for names in found.values() for name in names]
     return {
         account: names[0]
         for account, names in found.items()
@@ -157,12 +158,37 @@ def mask_tree(value: Any, mask: Callable[[Any], Any]) -> Any:
     return mask(value)
 
 
-def _map_pages(pages: Pages, fn: Callable[[str], str]) -> Pages:
-    """The parse with `fn` applied to every table cell and text line."""
+def _mask_row(row: list[str], tokens: dict[str, str]) -> list[str]:
+    """A table row's cells masked: a short number alone in its cell is an account's when the cells
+    before it print it as one ("Account Number :", "0099")."""
+    out: list[str] = []
+    for at, cell in enumerate(row):
+        masked = mask_text(cell, tokens)
+        token = tokens.get(cell.strip())
+        if token and masked == cell:
+            before = " ".join(c.strip() for c in row[:at] if c.strip())
+            if mask_text(f"{before} {cell.strip()}", tokens).endswith(token):
+                masked = token
+        out.append(masked)
+    return out
+
+
+def _mask_pages(pages: Pages, tokens: dict[str, str]) -> Pages:
+    return _map_pages(pages, lambda t: mask_text(t, tokens), lambda row: _mask_row(row, tokens))
+
+
+def _map_pages(
+    pages: Pages,
+    fn: Callable[[str], str],
+    of_row: Callable[[list[str]], list[str]] | None = None,
+) -> Pages:
+    """The parse with `fn` applied to every text line and table cell, or `of_row` to each table
+    row."""
+    each = of_row or (lambda row: [fn(c) for c in row])
     return {
         key: page
         | {
-            "tables": [[[fn(c) for c in row] for row in grid] for grid in page["tables"]],
+            "tables": [[each(row) for row in grid] for grid in page["tables"]],
             "texts": [fn(t) for t in page["texts"]],
         }
         for key, page in pages.items()
@@ -190,7 +216,7 @@ def mask_parse(run: Run, db: Path, pages: Pages, profiles: list[Profile]) -> Pag
         for number in sorted(numbers_in(pages, profiles)):
             masker.token(ACCOUNT, number)
         tokens = masker.accounts()
-    return _map_pages(pages, lambda text: mask_text(text, tokens))
+    return _mask_pages(pages, tokens)
 
 
 def unmask_parse(db: Path, pages: Pages, where: str) -> Pages:
@@ -221,7 +247,7 @@ def remask_parses(root: Path, paths: list[str], tokens: dict[str, str]) -> None:
     for rel in paths:
         saved = inside(root, root / rel)
         data = json.loads(saved.read_text(encoding="utf-8"))
-        masked = data | {"pages": _map_pages(data["pages"], lambda t: mask_text(t, tokens))}
+        masked = data | {"pages": _mask_pages(data["pages"], tokens)}
         if masked != data:
             atomic_write(saved, json.dumps(masked))
 

@@ -8,6 +8,7 @@ from typing import Any
 import duckdb
 import pytest
 
+from fin.diligence.bank_mask import account_ledgers
 from fin.reconcile.bank_tb import bank_vs_tb
 from tests.unit.test_reconcile_missing import ENGAGEMENT, confirm, source
 
@@ -103,6 +104,16 @@ def test_the_same_balance_names_the_ledger_when_no_number_does(
     )
 
 
+def test_cash_in_hand_with_the_same_balance_is_not_the_accounts_ledger(
+    books: duckdb.DuckDBPyConnection,
+) -> None:
+    statement(books, 1, "XX5555", (1, 0, 2, 3), True)
+
+    [line, *_] = compared(books)
+
+    assert line["ledger"] != "Cash in Hand"
+
+
 def test_a_ledger_on_two_rows_is_compared_with_their_sum(books: duckdb.DuckDBPyConnection) -> None:
     books.execute(
         'INSERT INTO trial_balance (file_id, sheet, "row", period, row_type, ledger, '
@@ -126,3 +137,12 @@ def test_two_accounts_with_one_balance_do_not_share_out_its_ledger(
     lines = compared(books)[:2]
 
     assert [x["ledger"] for x in lines] == [None, None]
+
+
+def test_a_ledger_with_the_digits_of_two_accounts_is_neither_ones(
+    books: duckdb.DuckDBPyConnection,
+) -> None:
+    both, one = "HDFC 991234", "ICICI 1234"
+
+    assert account_ledgers(books, ["991234"], [both]) == {"991234": both}
+    assert account_ledgers(books, ["881234", "1234"], [one, both]) == {}

@@ -24,6 +24,7 @@ from fin.audit.logger import Run
 from fin.db.conn import transaction, utcnow
 from fin.db.rows import fetch_dicts, remembered_dicts
 from fin.diligence.engagement import company_database
+from fin.diligence.mask import Masker
 
 LEGAL_FORMS = frozenset(
     {
@@ -136,7 +137,8 @@ def _links(con: duckdb.DuckDBPyConnection) -> dict[str, dict[str, set[str]]]:
 
 def _by_gstin(con: duckdb.DuckDBPyConnection, known: set[str]) -> dict[str, set[str]]:
     """GSTIN -> the customers that have it, in the registers or in a customer master, where a
-    customer is its token or its id in the sales register."""
+    customer is its token, its name (a master stored before the registers had it) or its id in the
+    sales register."""
     of_id: dict[str, set[str]] = {}
     for token, customer_id in con.execute(IDS).fetchall():
         of_id.setdefault(customer_id, set()).add(token)
@@ -146,11 +148,12 @@ def _by_gstin(con: duckdb.DuckDBPyConnection, known: set[str]) -> dict[str, set[
             f'SELECT DISTINCT trim("{customer}"::VARCHAR), "{gstin}"::VARCHAR '  # noqa: S608
             f'FROM plain."{table}" WHERE "{customer}" IS NOT NULL AND "{gstin}" IS NOT NULL'
         ).fetchall()
-    found: dict[str, set[str]] = {}
+    masker, found = Masker(con, ""), dict[str, set[str]]()
     for customer, gstin in pairs:
         number = re.sub(r"\s", "", gstin).upper()
         if GSTIN.fullmatch(number):
-            tokens = {customer} | (of_id.get(customer, set()) if _is_id(customer) else set())
+            tokens = {customer, masker.known(customer)}
+            tokens |= of_id.get(customer, set()) if _is_id(customer) else set()
             found.setdefault(number, set()).update(tokens & known)
     return found
 

@@ -262,6 +262,27 @@ def test_two_lines_that_cancel_get_one_query(root: Path, tmp_path: Path) -> None
     assert len(set(held.values())) == 1
 
 
+def test_a_shared_query_is_drafted_again_when_one_of_its_lines_changed(
+    root: Path, tmp_path: Path
+) -> None:
+    load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
+    map_all(root)
+
+    def expenses(value: int) -> dict[str, Any]:
+        with connect(company_db_path(root, "acme"), write=True) as con:
+            con.execute("UPDATE facts SET value = ? WHERE account = 'other_expenses'", [value])
+        [result] = run_new(run(root), "acme", tb.NAME, None)
+        return result
+
+    [shared] = expenses(220000)["drafted"]
+    assert expenses(220000)["kept"] == [shared]
+
+    changed = expenses(230000)
+
+    assert len(changed["drafted"]) == 2 and changed["kept"] == []
+    assert changed["stale"] == [shared]
+
+
 def test_no_draft_is_called_stale_while_a_ledger_is_unmapped(root: Path, tmp_path: Path) -> None:
     load(root, write_trial_balance(tmp_path / "tb.xlsx"), "trial_balance")
     map_all(root)

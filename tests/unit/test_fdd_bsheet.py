@@ -27,6 +27,7 @@ from fin.paths import audit_db_path, company_db_path
 from fin.playbook.entries import NewEntry
 from fin.playbook.rules import parse_value
 from fin.reconcile import RECONCILIATIONS, checks, cutoff, run_new
+from fin.reconcile.base import NOT_TESTED
 from fin.reconcile.format import format_all, format_result
 from fin.services import playbook
 from tests.fdd_bsheet_fixtures import seed
@@ -292,6 +293,20 @@ def test_purchase_cutoff_flags_possible_unrecorded_liabilities(root: Path) -> No
     assert (
         "after the year end 2024-03-31, for a service that started on" in result["lines"][0]["note"]
     )
+
+
+def test_a_bill_booked_after_the_year_end_is_flagged_with_no_invoice_near_it(root: Path) -> None:
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("DELETE FROM register_lines WHERE kind = 'purchase' AND invoice_no <> 'P-1'")
+        con.execute(
+            "UPDATE register_lines SET invoice_date = '2023-11-02', booked_on = '2024-05-20', "
+            "service_start = NULL, service_end = NULL WHERE invoice_no = 'P-1'"
+        )
+    [result] = run_new(run(root), "acme", cutoff.PURCHASE, "FY24")
+    lines = {x["key"]: x for x in result["lines"]}
+    assert lines["P-1"]["difference"] == D("150000")
+    assert "booked 2024-05-20: not in the books" in lines["P-1"]["note"]
+    assert NOT_TESTED not in lines
 
 
 def set_service_end(root: Path, invoice: str, end: str) -> None:

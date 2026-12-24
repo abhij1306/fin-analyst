@@ -109,7 +109,7 @@ def _choose(
     said = bank_ledger.stated(con)
     waiting, free = left()
     for s in waiting:
-        same = [name for name, row in free.items() if row[3] == s[4]]
+        same = [n for n, row in free.items() if row[3] == s[4] and not NO_STATEMENT.search(n)]
         alone = sum(1 for other in waiting if other[4] == s[4]) == 1
         if len(same) == 1 and alone and s[2] not in said:
             out[s[2]] = (same[0], "the same balance")
