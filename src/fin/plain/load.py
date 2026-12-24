@@ -298,6 +298,7 @@ def load_all(
                 continue
             with run.holding(), transaction(con):
                 _store(run, company, con, path, sha256, tables)
+            run.loaded += 1
             yield len(tables), None
 
 

@@ -252,7 +252,7 @@ def _words(path: Path, mask: Mask) -> list[Sheet]:
 def read_tables(path: Path, mask: Mask, sheets: Collection[str] | None = None) -> list[Sheet]:
     """The tables of `path` (only of these `sheets` of a workbook), each text cell and header passed
     through `mask` (a value fin masks elsewhere becomes its token). E101 for a file of another type,
-    E102 for a protected workbook, E204 when no sheet holds a cell."""
+    E102 for a protected workbook, E204 when no sheet of the file holds a cell."""
     suffix = path.suffix.lower()
     if suffix not in SUFFIXES:
         raise FileUnreadable(
@@ -262,6 +262,6 @@ def read_tables(path: Path, mask: Mask, sheets: Collection[str] | None = None) -
         tables = _words(path, mask)
     else:
         tables = _csv(path, mask) if suffix == ".csv" else _workbook(path, mask, sheets)
-    if not tables:
+    if not tables and sheets is None:
         raise ParseError(f"{path.name}: no sheet holds any cell; nothing loaded")
     return tables

@@ -42,6 +42,7 @@ def test_a_finding_on_a_figure_per_share_is_in_rupees_and_names_its_scope(
     kestrel: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     found = {
+        "company": "kestrel", "doc_id": 1, "file_id": None,
         "finding_id": 1, "status": "open", "period": "FY25", "label": "eps_basic",
         "finding": "differ", "check_name": "verify_reading", "statement": "profit_and_loss",
         "message": "FY25 consolidated: eps_basic differs", "file_name": "a.pdf",

@@ -52,7 +52,6 @@ from fin.extract.profile_store import rows as profile_rows
 from fin.extract.profiles import DATA_FOLDER
 from fin.fdd import tax_ledgers
 from fin.figures.measures import list_measures
-from fin.intake.kinds import REASONS
 from fin.intake.store import Left, not_loaded
 from fin.map.review import open_items, read_pending
 from fin.metrics.saved import proposed_count as proposed_metrics
@@ -359,8 +358,8 @@ def _tables(s: dict[str, Any], full: bool) -> str:
 def _unread(files: dict[str, str], full: bool) -> str:
     """The files fin cannot load, by reason."""
     by: dict[str, list[str]] = {}
-    for name, reason in files.items():
-        by.setdefault(REASONS[reason][0], []).append(name)
+    for name, why in files.items():
+        by.setdefault(why, []).append(name)
     said = [f"{few(names, len(names) if full else 3)}: {why}" for why, names in by.items()]
     return "; ".join(said)
 

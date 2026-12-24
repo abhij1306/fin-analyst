@@ -9,7 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from typer.testing import CliRunner
 
 from fin.audit.errors import (
@@ -247,17 +247,34 @@ def test_a_sheet_of_notes_above_a_table_is_stored_whole(tmp_path: Path) -> None:
     assert table.rows[21] == (22, ["Land", "5", "4"])
 
 
+def test_the_blank_sheets_a_kind_left_out_are_no_table(tmp_path: Path) -> None:
+    path = _workbook(tmp_path / "w.xlsx")
+    book = load_workbook(path)
+    book.create_sheet("Blank")
+    book.save(path)
+    assert read_tables(path, str, ["Blank"]) == []
+
+
 def test_a_word_and_a_powerpoint_file_are_their_paragraphs(tmp_path: Path) -> None:
     def write(name: str, **parts: str) -> Path:
         with zipfile.ZipFile(tmp_path / name, "w") as archive:
             for part, xml in parts.items():
-                archive.writestr(part.replace("__", "/") + ".xml", xml)
+                entry = part.replace("___rels__", "/_rels/").replace("__", "/")
+                archive.writestr(entry if entry.endswith(".rels") else f"{entry}.xml", xml)
         return tmp_path / name
 
     para = "<a:p><a:r><a:t>{}</a:t></a:r><a:r><a:t> more</a:t></a:r></a:p>"
     slides = {f"ppt__slides__slide{n}": f'<s xmlns:a="u">{para.format(n)}</s>' for n in (10, 2)}
     [deck] = read_tables(write("deck.pptx", **slides), str)
-    assert deck.rows == [(1, [2, "2 more"]), (2, [10, "10 more"])]
+    assert deck.rows == [(1, [1, "2 more"]), (2, [2, "10 more"])]
+    moved = {
+        "ppt__presentation": '<p xmlns:p="p" xmlns:r="o/relationships"><p:sldIdLst>'
+        '<p:sldId id="256" r:id="b"/><p:sldId id="257" r:id="a"/></p:sldIdLst></p>',
+        "ppt___rels__presentation.xml.rels": '<r><l Id="a" Target="slides/slide2.xml"/>'
+        '<l Id="b" Target="/ppt/slides/slide10.xml"/></r>',
+    }
+    [deck] = read_tables(write("moved.pptx", **slides, **moved), str)
+    assert deck.rows == [(1, [1, "10 more"]), (2, [2, "2 more"])]
     word = f'<w xmlns:a="u">{para.format("Terms")}<a:p/></w>'
     [text] = read_tables(write("terms.docx", word__document=word), str)
     assert text.rows == [(1, [None, "Terms more"])]
@@ -277,3 +294,15 @@ def test_a_tab_parts_two_figures_and_a_text_box_is_read_once(tmp_path: Path) -> 
         out.writestr("word/document.xml", word)
 
     assert [text for _, text in paragraphs(path)] == ["Revenue FY24 100", "Terms", "Note"]
+
+
+def test_a_document_that_unpacks_to_too_much_text_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "terms.docx"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
+        out.writestr("word/document.xml", "<w>" + " " * 5_000 + "</w>")
+    monkeypatch.setattr("fin.plain.words.MOST", 1_000)
+
+    with pytest.raises(FileUnreadable, match="over 1,000 bytes"):
+        paragraphs(path)

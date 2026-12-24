@@ -25,6 +25,7 @@ from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
 from fin.display import PER_SHARE, display_settings, number, shown
 from fin.findings import format_line, list_findings
 from fin.findings_grouped import grouped
+from fin.ids import spelled
 from fin.map.dictionary import load_accounts
 from fin.map.review import open_items, read_pending
 from fin.paths import company_db_path
@@ -183,6 +184,8 @@ def _findings(run: Run, company: str) -> Grid:
                     line(f"{f['file_name']}: {f['fin_source'] or ''}", aside="Filed"),
                     *([line(f"{f['other_file'] or ''}: {f['other_source'] or ''}", aside="Other")]
                       if f["other_file"] or f["other_source"] else []),
+                    *([line(spelled(f["ids"], f["count"]), aside="Findings")]
+                      if "ids" in f else []),
                     *(line(format_line(differing)) for differing in f.get("lines", [])),
                 ],
             )

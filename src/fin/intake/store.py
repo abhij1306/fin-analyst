@@ -16,7 +16,7 @@ from fin.diligence.bank_mask import mask_name
 from fin.diligence.mask import Masker
 from fin.extract.profiles import KINDS
 from fin.ingest_read import is_document
-from fin.intake.kinds import GOOGLE_LINKS
+from fin.intake.kinds import GOOGLE_LINKS, REASONS
 from fin.paths import inbox_dir
 
 DATALESS = 0x40000000  # ext: macOS SF_DATALESS, a cloud file whose content is not on this disk
@@ -144,7 +144,8 @@ def forget(con: duckdb.DuckDBPyConnection, sha256: str) -> None:
 class Left:
     """The files of a company's folders that are loaded as nothing, by name: `waiting`, which
     `fin ingest <co>` would load now (new, changed, or recognised and not loaded), and `unread`,
-    which fin cannot load, each with its reason (`fin.intake.kinds.REASONS`)."""
+    which fin cannot load, each with why: how its load failed, or the reason it has no kind
+    (`fin.intake.kinds.REASONS`)."""
 
     waiting: list[str]
     unread: dict[str, str]
@@ -177,7 +178,7 @@ def not_loaded(root: Path, company: str, con: duckdb.DuckDBPyConnection | None) 
         if f.usable and f.sha256 not in done.where:
             out.setdefault(str(f.sha256), f.name)
         elif f.reason is not None and f.sha256 not in held:
-            unread[f.name] = f.reason
+            unread[f.name] = f.failure or REASONS[f.reason][0]
     return Left(sorted(out.values()), dict(sorted(unread.items())))
 
 

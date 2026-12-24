@@ -87,7 +87,8 @@ def test_status_shows_the_plan_of_the_open_engagement(root: Path) -> None:
     env = {"FIN_DATA_DIR": str(root)}
     brief = runner.invoke(app, ["status", "acme"], env=env).stdout
     assert len(brief) < len(text)
-    assert f"    cannot run: needs {NOT_LOADED}: tb_vs_statements" in brief
+    assert "    cannot run for one or more periods: " in brief
+    assert "tb_vs_statements" in brief
     assert "at fin's default (`fin status --full` lists them)" in brief
 
 

@@ -18,7 +18,7 @@ from fin.intake.store import File, Loads
 from fin.intake.walk import Walk, taken_in, walk
 from fin.paths import company_db_path, inbox_dir
 from fin.periods import calendar_for
-from fin.plain.load import load_table
+from fin.plain.load import TABLE, load_table
 from fin.services.ingest import discard_if_empty, ensure_company_db
 from fin.status import waiting_for_user
 
@@ -126,7 +126,9 @@ def _tables(run: Run, company: str, path: Path, reason: str) -> Load:
 def named_kind(run: Run, company: str, path: Path) -> tuple[str | None, str | None]:
     """The kind and column profile `take_file` would load a file as; (None, None) when it reads it
     as statements."""
-    [file], _ = recognised(run, company, path)
+    [file], before = recognised(run, company, path)
+    if file.reason in AS_TABLES and file.sha256 not in before.where:
+        return TABLE, None
     apart = file.of_engagement or file.kind == DATABOOK
     return (file.kind, file.profile) if apart else (None, None)
 

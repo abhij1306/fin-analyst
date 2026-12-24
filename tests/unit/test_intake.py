@@ -673,6 +673,33 @@ def test_status_names_a_file_fin_cannot_load(init_root: Path, room: Path) -> Non
     assert "files fin cannot load: " in shown and "misc/broken.xlsx" in shown
 
 
+def test_a_folder_counts_its_plain_tables_and_remembers_why_one_failed(
+    init_root: Path, tmp_path: Path
+) -> None:
+    folder = tmp_path / "words"
+    folder.mkdir()
+    (folder / "people.csv").write_text("who,what\nAsha,lead\n")
+    with zipfile.ZipFile(folder / "terms.docx", "w") as archive:
+        archive.writestr("word/document.xml", "not xml")
+
+    said = fin("ingest", "acme", str(folder)).output
+    assert "loaded 1, skipped 0, failed 1" in said
+
+    [found] = json.loads(fin_output("status", "acme", "--json"))
+    assert found["files_unread"] == {
+        "terms.docx": "failed (E101: terms.docx: not a readable Word or PowerPoint file)"
+    }
+
+
+def test_a_check_of_a_file_no_kind_reads_shows_its_tables(init_root: Path, tmp_path: Path) -> None:
+    path = tmp_path / "people.csv"
+    path.write_text("who,what\nAsha,lead\n")
+
+    shown = fin_output("ingest", "acme", str(path), "--check")
+
+    assert "people.csv read as plain tables:" in shown and "who VARCHAR" in shown
+
+
 def test_a_large_workbook_is_recognised_by_its_head_with_all_its_sheets(tmp_path: Path) -> None:
     book = Workbook()
     assert book.active is not None

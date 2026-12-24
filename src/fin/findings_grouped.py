@@ -13,12 +13,12 @@ from fin.findings import ACROSS, format_finding, list_findings
 
 FEW = 3
 """As many findings of one kind on one file are listed each on its own."""
-GROUP = ("status", "doc_id", "file_id", "file_name", "check_name", "finding")
+GROUP = ("company", "status", "doc_id", "file_id", "file_name", "check_name", "finding")
 
 
 def grouped(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """The rows with more than FEW of one kind on one file as the first of them, with `count` and
-    `last_id`. A difference between documents stays on its own: it lists its lines."""
+    `ids`. A difference between documents stays on its own: it lists its lines."""
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for row in rows:
         own = row["finding_id"] if row["check_name"] in ACROSS else None
@@ -28,7 +28,7 @@ def grouped(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
         if len(group) <= FEW:
             out += group
         else:
-            out.append(group[0] | {"count": len(group), "last_id": group[-1]["finding_id"]})
+            out.append(group[0] | {"count": len(group), "ids": [r["finding_id"] for r in group]})
     return out
 
 
@@ -58,7 +58,7 @@ def format_row(row: dict[str, Any], listed: set[str] | None = None) -> str:
     which = f"{row['company']} --file {shlex.quote(row['file_name'])} --kind {kind_name(row)}"
     verbs = "list|accept" if row["status"] == "open" else "list"
     return (
-        f"{first} to #{row['last_id']}, {row['count']:,} of {kind_name(row)}, e.g. {rest}\n"
+        f"{first} to #{row['ids'][-1]}, {row['count']:,} of {kind_name(row)}, e.g. {rest}\n"
         f"    list each, or save all as is: `fin findings {verbs} {which}`"
     )
 

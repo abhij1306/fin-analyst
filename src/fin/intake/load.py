@@ -88,6 +88,11 @@ def load_tables(run: Run, company: str, files: list[File]) -> dict[str, Load]:
             run.log_error("ingest", f"{file.name}: {error.message}", error.code, error.context)
             said = Outcome(f"failed ({error})", "failed", error.code)
         out[file.location] = Load(said, tables=count)
+    if files:
+        with connect(company_db_path(run.root, company), write=True) as con:
+            for file in files:
+                said = out[file.location].outcome
+                outcome(con, file.sha256, said.text if said.state == "failed" else None)
     return out
 
 

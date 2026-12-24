@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from fin.db.conn import connect
+from fin.findings_grouped import GROUP, grouped
 from fin.paths import company_db_path
 from fin.services.ingest import ensure_company_db
 from fin.view import presses, sync
@@ -73,6 +74,30 @@ def test_a_press_on_the_pages_row_accepts_every_finding_it_stands_for(root: Path
     fin_output("view", "apply", "acme", f"finding-accept:1@{presses.press_hash([row['hash']])}")
 
     assert accepted(root) == [("row_left_out", 5)]
+
+
+def test_a_press_is_refused_when_a_finding_of_its_row_was_replaced(root: Path) -> None:
+    folder = Path(sync.sync(root, "acme")["dir"])
+    tabs = json.loads((folder / "deal.json").read_text(encoding="utf-8"))["tabs"]
+    row = presses.rows_of(tabs, "finding-accept")["1"][0]
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE findings SET status = 'resolved' WHERE finding_id = 3")
+        con.execute(
+            "INSERT INTO findings (file_id, file_name, check_name, code, finding, message, status, "
+            "status_run_id, status_at, run_id, recorded_at) SELECT file_id, file_name, check_name, "
+            "code, finding, 'another line', 'open', 'r', now(), 'r', now() FROM findings "
+            "WHERE finding_id = 3"
+        )
+
+    said = fin("view", "apply", "acme", f"finding-accept:1@{presses.press_hash([row['hash']])}")
+
+    assert said.exit_code != 0 and "changed since it was pressed" in said.output
+    assert accepted(root) == []
+
+
+def test_two_companies_findings_are_not_one_row() -> None:
+    one = [{**dict.fromkeys(GROUP), "company": "acme", "finding_id": n} for n in range(3)]
+    assert len(grouped([*one, *({**r, "company": "beta"} for r in one)])) == 6
 
 
 def test_a_difference_is_accepted_by_its_check_not_with_every_other_one(root: Path) -> None:
