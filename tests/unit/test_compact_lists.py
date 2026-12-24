@@ -81,6 +81,13 @@ def test_a_cell_stays_on_its_line_and_a_midnight_is_a_date() -> None:
     assert body == ["x\\|y z|2025-03-31"]
 
 
+def test_a_selected_source_column_and_a_last_pipe_are_kept() -> None:
+    source = {"source_file": "ar.pdf", "source_ref": "p. 1"}
+    row = {"source": "audited", **source, "source_confirmed": True, "source_read_by": "fin"}
+    assert table([row])[:2] == (["source|source_cell"], ["audited|[1] p. 1"])
+    assert table([{"a": "A|", "b": None, "c": None}])[1] == ["A\\|"]
+
+
 def test_ranges_take_the_waiting_ids_in_them() -> None:
     ids = parse(["2", "5-9", "8"])
     assert chosen(ids, [1, 5, 8, 12], InvalidMapping) == [2, 5, 8]
@@ -165,4 +172,14 @@ def test_plain_tables_with_the_same_columns_are_one_line_and_a_name_adds_a_sampl
     assert line == 'stock_24 (1), stock_25 (1): item, "group"'
     [_, line] = format_plain(describe_plain(con, "plain.stock_24")).splitlines()
     assert line == 'stock_24 (1): item VARCHAR (Bolt), "group" VARCHAR (Raw)'
+    [_, *lines] = format_plain(describe_plain(con, "plain.stock_")).splitlines()
+    assert lines[1] == 'stock_25 (1): item VARCHAR (Nut), "group" "NULL" (no value)'
     assert format_plain(describe_plain(con, "plain.x")) == "no plain tables of that name"
+
+
+def test_a_long_list_with_no_proposal_is_cut_and_says_so(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    echo_items([label(n, None) for n in range(500)], lambda _: "", json_output=False, full=False)
+    out = capsys.readouterr().out
+    assert "and 400 more (`--full`)" in out and "'Label 99'" in out and "'Label 100'" not in out

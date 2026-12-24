@@ -12,6 +12,7 @@ from fin.services.reviews import Kind
 Row = dict[str, Any]
 Text = Callable[[Row], str]
 NAMES = 5
+UNPROPOSED = 100
 
 
 def _grouped(rows: list[Row], proposal: Text) -> list[list[Row]]:
@@ -33,13 +34,15 @@ def _line(rows: list[Row], id_key: str, name: Text, said: str, names: int) -> st
     company = f"{rows[0]['company']} " if "company" in rows[0] else ""
     ids = spelled([row[id_key] for row in rows])
     more = f" and {len(rows) - names} more" if len(rows) > names else ""
+    if more and names == UNPROPOSED:
+        more += " (`--full`)"
     listed = ", ".join(repr(name(row)) for row in rows[:names])
     return f"{company}#{ids} ({len(rows)}) [{rows[0]['status']}] {said}: {listed}{more}"
 
 
 def echo_kind(rows: list[Row], kind: Kind, json_output: bool, full: bool) -> None:
     """The rows of a review kind, grouped when the kind proposes a value for each item. Without a
-    proposal every name is printed: Claude needs each to propose one."""
+    proposal the first UNPROPOSED names are printed: Claude needs each to propose one."""
     if json_output or full or not rows or kind.proposal is None:
         echo_rows(rows, json_output, kind.text, f"no {kind.title.lower()} waiting", full)
         return
@@ -50,7 +53,7 @@ def echo_kind(rows: list[Row], kind: Kind, json_output: bool, full: bool) -> Non
             return kind.text(group[0])
         proposed = kind.proposed(group[0])
         said = _proposed(group[0], value(group[0])) if proposed else "no proposal"
-        return _line(group, kind.id_key, name, said, NAMES if proposed else len(group))
+        return _line(group, kind.id_key, name, said, NAMES if proposed else UNPROPOSED)
 
     echo_groups(_grouped(rows, value), line)
 
@@ -72,7 +75,7 @@ def echo_items(items: list[Row], text: Text, json_output: bool, full: bool) -> N
     def line(group: list[Row]) -> str:
         if len(group) == 1:
             return text(group[0])
-        names = NAMES if group[0]["account"] else len(group)
+        names = NAMES if group[0]["account"] else UNPROPOSED
         return _line(group, "id", lambda item: item["label"], said(group[0]), names)
 
     echo_groups(_grouped(items, said), line)

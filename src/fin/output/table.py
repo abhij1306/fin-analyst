@@ -54,13 +54,22 @@ def table(rows: Sequence[Row]) -> tuple[list[str], list[str], list[str]]:
     """(what is said once and the header, a line per row, a line per source file)."""
     files: dict[str, int] = {}
     sourced = bool(rows) and all(name in rows[0] for name in SOURCE)
+    source = "source"
+    while sourced and source in rows[0]:
+        source += "_cell"
     texts = []
     for row in rows:
         shown = {k: cell(v) for k, v in row.items() if not (sourced and k in SOURCE)}
-        texts.append(shown | ({"source": _source(row, files)} if sourced else {}))
+        texts.append(shown | ({source: _source(row, files)} if sourced else {}))
     head, columns = _once(texts)
-    body = ["|".join(text[name] for name in columns).rstrip("|") for text in texts]
+    body = [_joined([text[name] for name in columns]) for text in texts]
     return [*head, "|".join(columns)], body, [f"[{n}] {cell(name)}" for name, n in files.items()]
+
+
+def _joined(cells: list[str]) -> str:
+    """The cells of a row, without the empty ones at its end."""
+    filled = max((n for n, text in enumerate(cells, start=1) if text), default=0)
+    return "|".join(cells[:filled])
 
 
 def _once(texts: list[dict[str, str]]) -> tuple[list[str], list[str]]:

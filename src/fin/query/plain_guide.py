@@ -12,8 +12,8 @@ from fin.output.table import cell
 
 PREFIX = "plain."
 TOTALS = (
-    "every table has source_row (its row in the file); a file's own total rows are kept as rows: "
-    "leave them out of a sum"
+    "every table has source_row (its row in the file); a Total row at the foot is left out, any "
+    "other total or subtotal is kept as a row: leave it out of a sum"
 )
 _TABLES = """
 SELECT t.table_name, s.row_count, f.file_name, s.sheet,
@@ -63,10 +63,13 @@ def _column(column: dict[str, Any]) -> str:
 
 
 def format_plain(tables: list[dict[str, Any]]) -> str:
-    """A line per set of columns: its tables with their rows, then the columns."""
+    """A line per set of columns: its tables with their rows, then the columns. A table with
+    samples has its own line."""
     alike: dict[str, list[dict[str, Any]]] = {}
     for table in tables:
-        alike.setdefault(", ".join(c["name"] for c in table["columns"]), []).append(table)
+        columns = table["columns"]
+        own = [table["table_name"]] if any("sample" in c for c in columns) else []
+        alike.setdefault(", ".join([*own, *(c["name"] for c in columns)]), []).append(table)
     lines = [
         f"{', '.join(f'{t["table_name"]} ({t["row_count"]})' for t in same)}: "
         + ", ".join(map(_column, same[-1]["columns"]))
