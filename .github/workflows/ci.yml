@@ -274,7 +274,7 @@ jobs:
       - name: Smoke ingest and query
         run: |
           .venv/bin/fin ingest kestrel tests/fixtures/sample-financials/clean/kestrel
-          .venv/bin/fin sql kestrel --sql "SELECT count(*) AS facts FROM facts" | grep -q '"facts": 162'
+          .venv/bin/fin sql kestrel --json --sql "SELECT count(*) AS facts FROM facts" | grep -q '"facts": 162'
 
   # One check for the whole run: it fails unless every job passed or was skipped by the changes rule
   # above (a job skipped because `changes` failed fails here through `changes`; durations is skipped

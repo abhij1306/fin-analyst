@@ -68,7 +68,7 @@ jobs:
         run: |
           eval "$(brew shellenv)"
           uv run --frozen fin ingest kestrel tests/fixtures/sample-financials/clean/kestrel
-          uv run --frozen fin sql kestrel --sql "SELECT count(*) AS facts FROM facts" | grep -q '"facts": 162'
+          uv run --frozen fin sql kestrel --json --sql "SELECT count(*) AS facts FROM facts" | grep -q '"facts": 162'
       - name: Backups, restore and the approval hook on this system
         run: |
           eval "$(brew shellenv)"
