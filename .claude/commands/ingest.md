@@ -14,9 +14,11 @@ Load files for: $ARGUMENTS
      downloads it as Excel (File > Download) into the folder. An online-only file: they make it available offline.
    - One file as a kind you name: `fin ingest <company> <file> --kind <kind>` (`--help` lists them; `statements` for
      the company's own accounts, `table` for a sheet nothing else reads). `--check` shows what a load would do.
-   - E807, no profile reads an export's headers: normal for a company's own export. Draft the profile from the headers
-     printed, `uv run fin profile propose`, show the user the mapping, the columns left out and the first rows; they
-     confirm it, then load again.
+   - E807, no profile reads an export's headers: normal for a company's own export. Run
+     `uv run fin profile propose <company> <file>...` for all such files at once: fin drafts each mapping. Show the user
+     the preview (the mapping, the columns left out, the totals, the unit); they confirm
+     (`uv run fin profile confirm <name>...`), then load again. A file that states no date (E808): ask the user, then
+     `--as-on YYYY-MM-DD`.
    - Another failure: report the code, the run_id and the next step, and stop.
 2. **Map.** Propose what the label or name supports; below 0.7 confidence say what is unsure in `reason`. Write the
    proposals to a scratch file, never in chat.

@@ -100,24 +100,21 @@ package with the registries a change must update. Each module's docstring says w
 
 ## Write a column profile draft
 
-For Claude, when `fin ingest <co> <file> --kind <kind>` stops at E807: the message lists the
-title and header lines it found. There is no repo step: the draft is proposed through fin and the user confirms it
-([product.md](product.md#column-profiles)).
+For Claude, when fin's own draft (`fin profile propose <co> <file>`) reads a column wrongly or cannot be made (E106).
+A header of a common export fin should know is one word in `templates/header_names.toml` instead. There is no repo
+step for a draft: it is proposed through fin and the user confirms it ([product.md](product.md#column-profiles)).
 
-1. Start from the nearest shipped profile (`fin profile list --kind <kind>`, `fin profile show <name>`; `fin profile show <sha256>` gives the text a loaded file was read with) and save a
-   copy as `<name>.toml` outside the repo (lower case, digits, `_`; never a shipped name). Change only what
-   differs: `[columns]` (header text as printed, joined over `header_rows` rows, to a field; the required fields
-   are `FIELDS` in `extract/profiles.py`, the optional ones `OPTIONAL`; any other field is refused, E106),
-   `date_format` (one format or a list tried in order), `period` (a regular expression with groups `start` and
-   `end` for the header line naming the period (or, as the GST portal prints it, `year` and `month`); a payroll or orderbook profile has one group, `date`), `unit` (leave it out
-   when the export prints a unit line; state it only as the user says), `[rows]` (`skip`; for a trial balance
-   `group` and `level`; for Ledger Vouchers `block`, `block_prefix` and the `opening` and `closing` row names,
-   read only to check that a block adds up). A trial balance with one closing column maps it to `balance` in place
-   of `debit` and `credit`. A bank profile also has `bank`, `currency` and `[header]`: a
-   regular expression with a group `value` for each of `account`, `currency`, `opening`, `closing`, matched
-   against the lines around the table; one amount column with a Dr/Cr column maps to `amount` and `dr_cr` in
-   place of `debit` and `credit`; the amounts stay in the account's own currency, `unit = 1`. A
-   `fixed_assets` profile maps the register's columns and its period line like a trial balance's.
+1. Start from fin's draft or the nearest shipped profile (`fin profile show <name>`) and save a copy as `<name>.toml`
+   outside the repo (lower case, digits, `_`; never a shipped name). Change only what differs: `[columns]` (header
+   text as printed, joined over `header_rows` rows, to a field of `extract/profile_fields.py`; any other field is
+   refused, E106, with the names it may have), `[rows]` (`skip`; for a trial balance `group` and `level`; for Ledger
+   Vouchers `block`, `block_prefix` and the `opening` and `closing` row names, read only to check that a block adds
+   up) and `unit` (leave it out when the export prints a unit line; state it only as the user says). `date_format`,
+   `period`, a GST return's `month_format` and a bank's `[header] account` have defaults that read the ordinary forms:
+   state one only when the export prints another. A trial balance with one closing column maps it to `balance` in
+   place of `debit` and `credit`, a bank statement with one amount column to `amount`, each with its Dr/Cr column as
+   `dr_cr`. A bank profile's `[header]` holds a regular expression with a group `value` for `account`, `currency`,
+   `opening` and `closing`; the amounts stay in the account's own currency.
 2. A `registers` profile has no `[columns]` and no `period`: it has `[sales.columns]`, `[purchase.columns]` or both
    (the fields are `REGISTER_FIELDS`; `REGISTER_REQUIRED` must be mapped), `date_format`, `unit` and `[rows]
    skip`. List only the headers the sheet has. Map the principal, brand or

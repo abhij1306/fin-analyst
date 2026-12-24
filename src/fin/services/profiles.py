@@ -1,7 +1,7 @@
-"""Column profiles (SPEC-23 row 1) (`fin profile`): Claude
-proposes a draft for a file whose headers fit no profile, fin shows what the file would load as
-(`preview`, the load rolled back), and the user confirms or rejects it, and withdraws a confirmed
-one (the lifecycle of `fin.proposals`). Each change is an audited run that backs up
+"""Column profiles (SPEC-23 row 1) (`fin profile`): fin drafts one from the headers of a file no
+profile reads (`fin.extract.draft`; or checks a draft Claude wrote), shows what the file would load
+as (`preview`, the load rolled back), and the user confirms or rejects it, and withdraws a
+confirmed one (the lifecycle of `fin.proposals`). Each change is an audited run that backs up
 `shared/dictionary.duckdb` first and writes its change row.
 
 A data-folder profile never takes a shipped profile's name (reading R1); a name is used once, so a
@@ -10,7 +10,10 @@ changed profile is a new proposal under a new name and the old one stays.
 
 import json
 import re
+from collections import Counter
 from datetime import date
+from decimal import Decimal
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +24,7 @@ from fin.config import load_config
 from fin.db.conn import connect, transaction, utcnow
 from fin.diligence.bank import ingest_bank
 from fin.diligence.sources import ingest_source
+from fin.extract.draft import drafts
 from fin.extract.profile_store import rows
 from fin.extract.profiles import (
     DATA_FOLDER,
@@ -28,7 +32,9 @@ from fin.extract.profiles import (
     NAME,
     SHIPPED,
     Profile,
+    as_argument,
     load_profile,
+    norm,
     parse_profile,
     shipped_names,
 )
@@ -37,6 +43,12 @@ from fin.paths import dictionary_db_path
 from fin.proposals import VERB, backed_up, changed, decision, store_decision
 from fin.services.result import ActionResult, perform
 
+SAID = 6
+REPEATED = re.compile(
+    r"^columns not mapped|^finding: |fin findings list|waiting for |"
+    r"^(?:trial balance|ledger vouchers|registers|fixed-asset register|GSTR-[123]B?) "
+)
+WIDTH = 160
 SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
 
 
@@ -117,61 +129,146 @@ def _store(run: Run, profile: Profile, company: str, path: Path, shown: dict[str
 
 
 def format_preview(shown: dict[str, Any]) -> list[str]:
-    """The preview as lines: header to field, unmapped, period, unit, first rows, checks."""
-    lines = [f"{shown['file']} read as {shown['kind']} with profile {shown['profile']}:"]
-    lines += [f"  {h['header']!r} -> {h['field'] or '(not mapped)'}" for h in shown["headers"]]
+    """The preview in a few lines: field = header, the headers left over, the period and unit, the
+    row count and totals, what the load says and the checks that do not tie, by count. Of a file
+    with several loads (a sheet a year) the others are named with their totals."""
+    pairs = [f"{h['field'].removeprefix('balance_')} = {h['header']}"
+             for h in shown["headers"] if h["field"]]  # fmt: skip
+    lines = [f"{shown['file']} read as {shown['kind']} with profile {shown['profile']}"]
+    lines.append(f"  fields: {'; '.join(dict.fromkeys(pairs))}")
+    if shown.get("other_sheets"):
+        lines.append(f"  on its other sheets: {'; '.join(shown['other_sheets'])}")
     if shown["unmapped"]:
-        lines.append("not mapped: " + ", ".join(repr(h) for h in shown["unmapped"]))
-    lines.extend(
-        [
-            f"period: {shown['period']} ({shown['first_date']} to {shown['last_date']})",
-            f"unit: {shown['unit']} rupees per unit, from {shown['unit_from']}",
-            f"first rows ({len(shown['first_rows'])}):",
-        ]
-    )
-    lines += ["  " + ", ".join(f"{k}={v}" for k, v in row.items()) for row in shown["first_rows"]]
-    checks = shown["checks"]
-    lines.append(f"checks that do not tie: {len(checks)}")
-    lines += [f"  {c['check_name']}: {c['finding']}" for c in checks]
-    lines += [f"load: {line}" for line in shown["lines"]]
+        lines.append(f"  not mapped: {', '.join(shown['unmapped'])}")
+    lines += [f"  {_covers(part)}" for part in (shown, *shown.get("more", []))]
+    lines.append(f"  unit: {_unit(shown)}")
+    said = [t for t in shown["lines"] if not REPEATED.search(t)]
+    lines += [f"  {_short(line)}" for line in said[:SAID]]
+    checks = Counter(f"{c['check_name']}: {c['finding']}" for c in shown["checks"])
+    found = ", ".join(f"{name} ({count})" for name, count in checks.items())
+    lines.append(f"  checks that do not tie: {found or '0'}")
     return lines
+
+
+def _covers(shown: dict[str, Any]) -> str:
+    """What one load of a preview covers: "FY25 (2024-04-01 to 2025-03-31): lines 12"."""
+    figures = {
+        k: "not stated" if v is None else f"{Decimal(v):,}"
+        for k, v in shown.get("totals", {}).items()
+    }
+    totals = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in figures.items())
+    return f"{shown['period']} ({shown['first_date']} to {shown['last_date']}): {totals}"
+
+
+def _unit(shown: dict[str, Any]) -> str:
+    """The unit and where it came from; one only the profile gives is for the user to confirm."""
+    unit, source = shown["unit"], shown["unit_from"]
+    if shown["kind"] == "bank":
+        return "the account's currency"
+    if source.startswith("profile "):
+        return f"{unit} rupees per unit: the file states none, so the user confirms it"
+    return f"{unit} rupees per unit, from {source}"
+
+
+def _short(text: str) -> str:
+    return text if len(text) <= WIDTH else text[: WIDTH - 3] + "..."
+
+
+def _texts(
+    path: Path, kind: str | None, source: Path | None, name: str | None
+) -> list[tuple[str, str, str]]:
+    """(name, kind, text) of the drafts to propose: Claude's own (`source`), else those fin makes
+    from the file's headers (`fin.extract.draft`), named after the file."""
+    if source is not None:
+        if kind is None:
+            raise ProfileDraftInvalid("a draft of your own (--from) needs its --kind")
+        return [(name or source.stem, kind, _read_draft(source))]
+    stem = name or re.sub(r"[^a-z0-9]+", "_", path.stem.casefold()).strip("_")[:50] or "export"
+    found = drafts(path, kind)
+    ends = [f"_{parse_profile(stem, d.text).gst_return}" if len(found) > 1 else "" for d in found]
+    return [(f"{stem}{end}", d.kind, d.text) for d, end in zip(found, ends, strict=True)]
+
+
+def _free(root: Path, name: str) -> str:
+    """`name`, or it with the first number no profile's name has."""
+    used = {r["name"] for r in rows(root)} | set(shipped_names())
+    names = (name if n == 1 else f"{name}_{n}" for n in count(1))
+    return next(n for n in names if n not in used)
+
+
+def _known(root: Path, text: str) -> str | None:
+    """The line for a mapping that is already proposed or confirmed."""
+    same = [r for r in rows(root, origin=DATA_FOLDER)
+            if r["text"] == text and r["status"] in ("proposed", "confirmed")]  # fmt: skip
+    return f"profile {same[-1]['name']} ({same[-1]['status']}) maps it" if same else None
+
+
+def _other_sheets(profile: Profile, shown: dict[str, Any]) -> list[str]:
+    """The headers the profile maps that are not on the first sheet shown."""
+    columns = [c for c in (profile.columns, *profile.parts.values()) if c]
+    seen = {norm(h["header"]) for h in shown["headers"]}
+    return [f"{f} = {h}" for part in columns for h, f in part.items() if h not in seen]
 
 
 def propose(
     root: Path,
     company: str,
     path: Path,
-    kind: str,
-    source: Path,
+    kind: str | None = None,
+    source: Path | None = None,
     name: str | None = None,
     *,
+    as_on: date | None = None,
     via: str,
     actor: str,
     kept: dict[str, Any] | None = None,
 ) -> ActionResult:
-    """`fin profile propose`: check Claude's draft, preview the file with it, store it proposed.
-    `kept` gets the profile's name and the preview as data, for `--json`."""
+    """`fin profile propose`: draft a profile from the file's headers (or check Claude's draft,
+    `source`), preview the file with it, store it proposed; one for each GST return a workbook
+    holds. `kept` gets each profile's name and preview as data, for `--json`."""
 
-    def body(run: Run) -> list[str]:
-        profile = draft(name or source.stem, _read_draft(source), kind)
+    def one(run: Run, called: str, its_kind: str, text: str, alone: bool) -> tuple[str, list[str]]:
+        profile = draft(called if source else _free(run.root, called), text, its_kind)
         if rows(run.root, name=profile.name):
             raise ProfileDraftInvalid(
                 f"profile name {profile.name!r} is already used; a changed profile is proposed "
                 "under a new name"
             )
-        shown = preview(run, company, path, kind, profile)
+        shown = preview(run, company, path, its_kind, profile, as_on=as_on)
+        if not alone:
+            shown["lines"] = [t for t in shown["lines"] if not t.startswith("sheets not read")]
+        shown["as_on"], shown["other_sheets"] = as_on, _other_sheets(profile, shown)
         profile_id = _store(run, profile, company, path, shown)
         if kept is not None:
-            kept.update(profile=profile.name, profile_id=profile_id, preview=shown)
+            kept.setdefault("proposed", []).append(
+                {"profile": profile.name, "profile_id": profile_id, "preview": shown}
+            )
         run.event("profile", f"proposed {profile.name} for {path.name}", context={"id": profile_id})
-        return [
-            f"profile {profile.name} (#{profile_id}) proposed; nothing loaded",
-            *format_preview(shown),
-            f"the user confirms it (fin profile confirm {profile.name}) or rejects it "
-            f"(fin profile reject {profile.name}); then the file is loaded again",
-        ]
+        head, *lines = format_preview(shown)
+        return profile.name, [f"{head} proposed as #{profile_id}, nothing loaded", *lines]
 
-    args = {"company": company, "path": str(path), "kind": kind, "from": str(source)}
+    def body(run: Run) -> list[str]:
+        names, lines = [], []
+        found = _texts(path, kind, source, name)
+        for called, its_kind, text in found if len(found) > 1 else ():
+            profile = draft(_free(run.root, called), text, its_kind)
+            preview(run, company, path, its_kind, profile, as_on=as_on)
+        for called, its_kind, text in found:
+            if source is None and (said := _known(run.root, text)):
+                lines.append(f"{path.name}: {said} already")
+                continue
+            made, said_of = one(run, called, its_kind, text, len(found) == 1)
+            names.append(made)
+            lines += said_of
+        if names:
+            lines.append(
+                f"next: the user confirms it (fin profile confirm {' '.join(names)}), then the "
+                "file is loaded"
+            )
+        return lines
+
+    args = {"company": company, "path": str(path), "kind": kind, "from": str(source or ""),
+            "as_on": str(as_on or "")}  # fmt: skip
     return perform(root, "profile propose", args | {"name": name, "via": via, "actor": actor}, body)
 
 
@@ -190,6 +287,12 @@ def _proposed(root: Path, key: str) -> dict[str, Any]:
     return found[-1]
 
 
+def _dated(row: dict[str, Any]) -> str:
+    """The --as-on the file was previewed with, for the command that loads it."""
+    as_on = json.loads(row["preview"]).get("as_on") if row["preview"] else None
+    return f" --as-on {as_on}" if as_on else ""
+
+
 def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> ActionResult:
     """`fin profile confirm|reject|withdraw`: move a data-folder profile to `target`
     (`fin.proposals`). A withdrawn profile no longer reads a file; files it read stay loaded.
@@ -205,8 +308,11 @@ def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> Action
         run.event("profile", f"{row['name']} {target}", context={"id": row["profile_id"]})
         done = f"profile {row['name']} {target} by {label(decided['actor'])}"
         if target == "confirmed" and row["file_name"]:
-            name, kind = row["file_name"], row["kind"]
-            return [f"{done}; load {name} again (fin ingest {row['company']} {name} --kind {kind})"]
+            name, kind = as_argument(Path(row["file_name"])), row["kind"]
+            return [
+                f"{done}; load {name} again (fin ingest {row['company']} {name} --kind {kind} "
+                f"--profile {row['name']}{_dated(row)})"
+            ]
         return [done]
 
     return perform(root, command, {"profile": key, "via": via, "actor": actor}, body)

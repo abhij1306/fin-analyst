@@ -8,8 +8,12 @@ turns into a `Statement`: the account, currency, period, opening and closing bal
 header lines, else the first row's balance minus its movement and the last row's balance) and the
 transaction lines.
 
-The statement is checked, never fixed (the rows stay as filed):
+The statement is checked, never fixed:
 
+- its bank is the one its lines name (`bank_named`), else the profile's: one layout may be several
+  banks';
+- the balance of an overdraft or loan printed as the amount owed is stored as negative, and the
+  load says so: the statement ties only read that way (`_owed`);
 - it ties when opening + credits - debits = closing; when it does not, that is a finding
   (`bank_tie`) the user decides on, and G1 stays open until they do;
 - a statement that has a loaded one's transactions again is held until the user says which counts
@@ -22,7 +26,7 @@ reads the file, then in ONE transaction adds the `source_files` row (the engagem
 dates fall in: `FY25`, or `FY25-FY26` for a statement across a year end; E808 when none of its
 dates is in the engagement), the `bank_statements` row, the `bank_lines` (remarks and reference as
 filed; a line's period is read from its date when it is used, `fin.reconcile.bank_lines`) and the
-findings. Any error rolls it back. Raises E101-E105, E206, E803, E807, E808, E816, E818.
+findings. Raises E101-E105, E206, E803, E807, E808, E816, E818.
 
 Nothing the company filed is refused (`fin.unread`): a row whose amount is not a number is left
 out, a header with no account number loads under the account "not stated in <file>", a balance
@@ -71,6 +75,7 @@ from fin.diligence.loading import (
 from fin.diligence.mask import ACCOUNT, Masker
 from fin.diligence.stub import UNAUDITED
 from fin.extract import date_swap
+from fin.extract.header_names import forms, header_names
 from fin.extract.ledger import amount, cell_text, parse_date, read_table, signed
 from fin.extract.profile_store import Choice, remember
 from fin.extract.profiles import Profile
@@ -82,6 +87,12 @@ from fin.periods import Calendar
 from fin.unread import collecting, keep_out, left_out, no_rows, note
 
 KIND = "bank"
+NO_BANK = "Bank not stated"
+BANK_NAME = re.compile(
+    r"(?P<value>(?:[A-Z&][\w&.'-]*\s+){1,4}(?:Bank|BANK)(?:\s+(?:of|OF)\s+[A-Z]\w+)?"
+    r"|(?:Bank|BANK)\s+(?:of|OF)\s+[A-Z]\w+)\b"
+    r"(?i:(?!\s+(?:statement|account|a/c|book|balance|charges|reconciliation)\b))"
+)
 ZERO = Decimal("0.00")
 
 
@@ -99,6 +110,7 @@ class BankLine:
 @dataclass(frozen=True)
 class Statement:
     profile: Profile
+    bank: str
     account: str
     currency: str
     start: date
@@ -108,6 +120,7 @@ class Statement:
     closing: Decimal
     closing_from: str
     lines: list[BankLine]
+    owed: bool = False
 
     @property
     def debits(self) -> Decimal:
@@ -130,7 +143,7 @@ class Statement:
 
     @property
     def label(self) -> str:
-        return f"{self.profile.bank} {self.account} {self.currency}"
+        return f"{self.bank} {self.account} {self.currency}"
 
 
 def _find(pattern: re.Pattern[str] | None, lines: list[str]) -> str | None:
@@ -138,6 +151,19 @@ def _find(pattern: re.Pattern[str] | None, lines: list[str]) -> str | None:
     if pattern is None:
         return None
     return next((m["value"] for line in lines if (m := pattern.search(line))), None)
+
+
+def bank_named(lines: list[str], profile: Profile) -> str:
+    """The bank the lines name at their start ("Example Bank - Statement of account"), unless it
+    is the profile's (by name or initials: SBI) or they name none; `NO_BANK` when neither does."""
+    known = profile.bank.casefold()
+    if known and any(known in line.casefold() for line in lines):
+        return profile.bank
+    named = next((m["value"] for line in lines if (m := BANK_NAME.match(line))), None)
+    initials = "".join(w[0] for w in (named or "").split() if w.lower() not in ("of", "the"))
+    if named is None or initials.casefold() == known:
+        return profile.bank or NO_BANK
+    return named
 
 
 def _money(text: str) -> Decimal:
@@ -206,6 +232,41 @@ def _read_lines(raw: Raw, name: str) -> tuple[list[BankLine], list[str]]:
     return out, lines
 
 
+Balances = tuple[Decimal, str, Decimal, str]
+
+
+def _ties(out: list[BankLine], found: Balances) -> bool:
+    return found[0] + sum((x.credit - x.debit for x in out), ZERO) == found[2]
+
+
+def _crossed(profile: Profile) -> bool:
+    """Whether the profile reads a header fin knows as the other side (a deposit column as the
+    debit): its statement would tie as an amount owed too, so it is left not tying."""
+    names, other = header_names()[KIND], {"debit": "credit", "credit": "debit"}
+    return any(
+        form in names[other[f]]
+        for h, f in profile.columns.items()
+        if f in other
+        for form in forms(h)
+    )
+
+
+def _owed(out: list[BankLine], found: Balances) -> tuple[list[BankLine], Balances] | None:
+    """The lines and balances with each balance negative, when a statement that does not tie as
+    printed ties so: its balance is the amount owed."""
+    if len(out) < 2 or "derived" in found or _ties(out, found):
+        return None
+    lines = [replace(x, balance=None if x.balance is None else -x.balance) for x in out]
+    first = min((lines[0], lines[-1]), key=lambda x: x.date)
+    opening, opening_from, closing, closing_from = found
+    if opening_from == "header":
+        opening = -opening
+    elif first.balance is not None:
+        opening = first.balance - first.credit + first.debit
+    turned = opening, opening_from, -closing, closing_from
+    return (lines, turned) if _ties(lines, turned) else None
+
+
 def _edge_balance(header: str | None, row_balance: Decimal | None) -> Decimal | None:
     """An edge's balance: the header's, else the edge row's; None when neither gives one."""
     if header is not None:
@@ -213,9 +274,7 @@ def _edge_balance(header: str | None, row_balance: Decimal | None) -> Decimal | 
     return row_balance
 
 
-def _balances(
-    out: list[BankLine], lines: list[str], name: str, profile: Profile
-) -> tuple[Decimal, str, Decimal, str]:
+def _balances(out: list[BankLine], lines: list[str], name: str, profile: Profile) -> Balances:
     """(opening, from, closing, from): the header's, else the edge row's balance (of a statement
     printed newest first, the last row is the first one); one neither
     gives is the other balance less or plus the rows' movement (0 when both are missing), its
@@ -268,20 +327,22 @@ def read_statement(raw: Raw, name: str) -> Statement:
             f"account = {patterns['account'].pattern!r}); loaded under the account {account!r}",
         )
     currency = (_find(patterns.get("currency"), lines) or profile.currency).upper()
-    opening_balance, opening_from, closing_balance, closing_from = _balances(
-        out, lines, name, profile
-    )
+    found = _balances(out, lines, name, profile)
+    owed = None if _crossed(profile) else _owed(out, found)
+    out, (opening, opening_from, closing, closing_from) = owed or (out, found)
     return Statement(
         profile,
+        bank_named(raw.lines, profile),
         account,
         currency,
         raw.start,
         raw.end,
-        opening_balance,
+        opening,
         opening_from,
-        closing_balance,
+        closing,
         closing_from,
         out,
+        owed is not None,
     )
 
 
@@ -382,7 +443,6 @@ def mask_statement(st: Statement, masker: Masker) -> tuple[Statement, dict[str, 
 
 
 def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
-    profile = st.profile
     con.execute(
         "INSERT INTO bank_statements (file_id, bank, account, currency, period_start, period_end, "
         "opening_balance, opening_from, closing_balance, closing_from, total_debits, "
@@ -390,7 +450,7 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             file_id,
-            profile.bank,
+            st.bank,
             st.account,
             st.currency,
             st.start,
@@ -417,7 +477,7 @@ def _insert(run: Run, con: Any, st: Statement, file_id: int, raw: Raw) -> None:
                 x.row.sheet,
                 x.row.page,
                 x.row.row,
-                profile.bank,
+                st.bank,
                 st.account,
                 st.currency,
                 x.date,
@@ -449,7 +509,8 @@ def ingest_bank(
     back, nothing archived and no saved parse changed; the preview (`fin.diligence.preview`)."""
     name, sha256, db = path.name, sha256_of(path), company_db_path(run.root, company)
     with connect(db) as con:
-        refuse_duplicate(con, require_open(con, company), name, sha256, again=swap)
+        again = swap or profile is not None
+        refuse_duplicate(con, require_open(con, company), name, sha256, again=again)
     with collecting(keep_cells=False) as notes:
         if path.suffix.lower() == ".pdf":
             raw = bank_pdf.read_pdf(run, config, path, sha256, profile, company)
@@ -461,7 +522,8 @@ def ingest_bank(
     )
     with connect(db, write=True) as con, run.holding(keep=not dry), scoped(con, dry):
         engagement = require_open(con, company)
-        refuse_duplicate(con, engagement, name, sha256, again=swap)
+        reading = KIND, raw.profile.sha256, run.run_id
+        refuse_duplicate(con, engagement, name, sha256, again=swap, read=reading)
         cal = periods.read(con, config.fiscal_year_start_month)
         period, basis = bank_period(st, engagement, cal, name)
         archive = (archive_target if dry else archive_copy)(run, company, path, sha256)
@@ -518,9 +580,12 @@ def ingest_bank(
 _TIES = {True: "ties", False: "DOES NOT TIE", None: "not checked (a balance was derived)"}
 
 
+OWED = "; its balance is what is owed (an overdraft or loan), stored as negative"
+
+
 def _summary(st: Statement) -> str:
     return (
         f"bank statement {st.label}: {len(st.lines)} lines, {st.start} to {st.end}, opening "
         f"{st.opening} ({st.opening_from}), closing {st.closing} ({st.closing_from}), "
-        f"{_TIES[st.ties]}"
+        f"{_TIES[st.ties]}{OWED if st.owed else ''}"
     )

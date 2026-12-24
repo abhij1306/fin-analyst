@@ -1,9 +1,10 @@
-"""`fin profile propose|confirm|reject|withdraw|list|show`: column profiles (SPEC-23 row 1). Claude
-writes a draft from the header lines E807 lists (docs/development.md) and proposes it; fin previews
-the file with it and stores it proposed; only the user confirms or rejects it and withdraws a
-confirmed one (`fin.services.profiles`)."""
+"""`fin profile propose|confirm|reject|withdraw|list|show`: column profiles (SPEC-23 row 1). fin
+drafts a profile from the headers of a file (or takes a draft Claude wrote, docs/development.md),
+previews the file with it and stores it proposed; only the user confirms or rejects it and
+withdraws a confirmed one (`fin.services.profiles`)."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -25,8 +26,17 @@ profile_app = typer.Typer(
 app.add_typer(profile_app, name="profile")
 
 Key = Annotated[str, typer.Argument(help="The profile's name (or its #id).")]
+Keys = Annotated[list[str], typer.Argument(help="The profiles' names (or #ids).")]
 ShowKey = Annotated[
     str, typer.Argument(help="The profile's name, its #id, or the sha256 a loaded file recorded.")
+]
+AsOnOption = Annotated[
+    datetime | None,
+    typer.Option(
+        "--as-on",
+        formats=["%Y-%m-%d"],
+        help="For a file that states no date or period: the date it is as on, from the user.",
+    ),
 ]
 JsonOption = Annotated[bool, json_option("Print JSON.")]
 
@@ -43,37 +53,53 @@ def _decided(result: services.ActionResult, json_output: bool) -> None:
 @profile_app.command("propose")
 def profile_propose(
     company: Annotated[str, typer.Argument(callback=check_company, help="Company, e.g. kestrel.")],
-    path: Annotated[Path, typer.Argument(help="The file the draft maps.")],
-    kind: Annotated[str, typer.Option("--kind", help=f"{' or '.join(KINDS)}.")],
-    source: Annotated[Path, typer.Option("--from", help="The draft profile (TOML).")],
-    name: Annotated[
-        str | None, typer.Option("--name", help="The profile's name. Default: the draft's stem.")
+    paths: Annotated[list[Path], typer.Argument(help="The files to map.")],
+    kind: Annotated[
+        str | None,
+        typer.Option("--kind", help=f"{' or '.join(KINDS)}. Default: the one its headers fit."),
     ] = None,
+    source: Annotated[
+        Path | None,
+        typer.Option("--from", help="A draft of your own (TOML), for one file. Default: fin's."),
+    ] = None,
+    name: Annotated[
+        str | None, typer.Option("--name", help="The profile's name. Default: the file's.")
+    ] = None,
+    as_on: AsOnOption = None,
     json_output: JsonOption = False,
 ) -> None:
-    """Check Claude's draft, load the file with it in a transaction that is rolled back, and store
-    the draft as proposed. Prints the preview: each header and its field, the unmapped headers,
-    the period, the unit and where it came from, the first rows, and the checks that do not tie.
-    Nothing is loaded; the user confirms the profile, then the file is loaded again. With --json the
-    preview is data too (`preview`), as `fin profile show --json` gives it."""
-    kept: dict[str, object] = {}
-    result = services.propose(
-        data_dir(), company, path, kind, source, name, via="cli", actor=actor.from_environment(),
-        kept=kept,
-    )  # fmt: skip
-    if json_output and result.ok:
-        typer.echo(json.dumps(as_data(result) | kept, default=str))
-        return
-    _decided(result, json_output)
+    """Draft a profile from each file's own headers and store it as proposed. Prints a short
+    preview of what the file would load as: field = header, the headers left over, the period, the
+    row count and totals, the unit and where it came from, and what does not tie. Nothing is
+    loaded; the user confirms the profile, then the file is loaded. With --json the preview
+    is data (`proposed`), the first rows with it."""
+    if source is not None and len(paths) > 1:
+        raise typer.BadParameter("--from maps one file")
+    failed = 0
+    for path in paths:
+        kept: dict[str, object] = {}
+        result = services.propose(
+            data_dir(), company, path, kind, source, name, via="cli",
+            as_on=as_on.date() if as_on is not None else None,
+            actor=actor.from_environment(), kept=kept,
+        )  # fmt: skip
+        if json_output:
+            typer.echo(json.dumps(as_data(result) | kept, default=str))
+        elif result.ok:
+            show(result)
+        failed = failed or (result.exit_code if isinstance(result, Refused) else 0)
+    if failed:
+        raise typer.Exit(failed)
 
 
 @profile_app.command("confirm")
-def profile_confirm(key: Key, json_output: JsonOption = False) -> None:
-    """Confirm a proposed profile, when the user says: ingest and the data room then use it."""
-    result = services.decide(
-        data_dir(), key, "confirmed", via="cli", actor=actor.from_environment()
-    )
-    _decided(result, json_output)
+def profile_confirm(keys: Keys, json_output: JsonOption = False) -> None:
+    """Confirm proposed profiles, when the user says: ingest and the data room then use them."""
+    for key in keys:
+        result = services.decide(
+            data_dir(), key, "confirmed", via="cli", actor=actor.from_environment()
+        )
+        _decided(result, json_output)
 
 
 @profile_app.command("reject")
