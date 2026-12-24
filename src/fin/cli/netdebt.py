@@ -80,6 +80,8 @@ def propose(
     leaves to be classified (balances debit less credit). With FILE: store
     Claude's class proposals (class: cash, debt, debt_like or none); the user confirms or rejects
     them (`fin review confirm|reject <co> <ids> --netdebt`)."""
+    if full and file is not None:
+        raise typer.BadParameter("--full lists what is left to classify; leave FILE out")
 
     def body(run: Run) -> None:
         if file is None:

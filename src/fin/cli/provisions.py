@@ -57,6 +57,11 @@ def _ageing(rows: list[dict[str, Any]]) -> list[str]:
             f"{parts}; provision {rupees(total['provision_inr'])}, coverage "
             f"{_percent(total['coverage'])} (from {BASES[total['basis']]})"
         )
+        if total["untested_inr"]:
+            out.append(
+                f"    not aged: {rupees(total['untested_inr'])} of sales invoices are in no "
+                "bank_vs_invoices run (no bank statement for their period)"
+            )
     if not rows:
         out.append(
             "  none: it needs customers' ledgers in the trial balance (`fin map ledgers`), or bank "

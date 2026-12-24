@@ -613,10 +613,11 @@ invoices in theirs, a matched group in its receipts' period; `as_of` is the peri
   match no invoice), collection days (received invoices only), and open with its overdue ageing, with GST, as in the
   receivables ageing ([fdd.md](fdd.md)). Received is empty in a period with no bank receipts.
 
-Views to query, with no command: `bank_borrowings` (owed at the end, daily average and peak per account and period),
-`payments_after_year_end` (paid to each vendor in the 15 days before and after), `vendor_prices` (a vendor's items at
-the other vendors' rates), `gst_credit_by_supplier` (booked invoices not in GSTR-2B), and `stock_age` (closing stock held
-since before the period, first in first out; the stock summary gives no dates).
+Views to query, with no command: `bank_borrowings` (owed at the end, daily average and peak per account and period, over
+the days the statements cover), `payments_after_year_end` (paid to each vendor in the 15 days before and after),
+`vendor_prices` (a vendor's items at the other vendors' rates), `gst_credit_by_supplier` (booked invoices not in GSTR-2B,
+for the months whose return is loaded), and `stock_age` (closing stock held since before the period, first in first out;
+the stock summary gives no dates). Their `note` says what is not covered or not known.
 
 `fin reconcile <co> bank_vs_tb` compares each INR account's closing balance on a period's last day with its own ledger
 in the trial balance, one line per account: the ledger bank_vs_ledger pairs it with, else the one the rule

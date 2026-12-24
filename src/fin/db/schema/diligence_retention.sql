@@ -38,6 +38,7 @@ WHERE segment = 'core' AND annual;
 CREATE VIEW recurring_lines AS
 SELECT
     engagement_id, customer, product, class_status, quantity, rate, amount_inr, invoice_date, term_start, term_end,
+    note,
     CASE
         WHEN term_start IS NULL THEN 'no service or contract dates'
         WHEN term_end - term_start + 1 < 28 THEN 'a term under 28 days'
@@ -75,7 +76,7 @@ FROM billed;
 
 CREATE VIEW run_rate_lines AS
 SELECT
-    d.engagement_id, d.period, d.period_no, l.customer, l.product, l.class_status, l.quantity, l.rate,
+    d.engagement_id, d.period, d.period_no, l.customer, l.product, l.class_status, l.quantity, l.rate, l.note,
     CAST(round(CAST(l.amount_inr AS DOUBLE) * 12 / term_months(l.term_start, l.term_end), 2) AS DECIMAL(38, 2))
         AS amount_inr
 FROM run_rate_dates d
@@ -212,7 +213,7 @@ WITH lines AS (
     FROM retention_lines
     UNION ALL
     SELECT 'run_rate', engagement_id, period, period_no, customer, coalesce(product, 'unspecified'), quantity, rate, NULL,
-        amount_inr, false
+        amount_inr, note
     FROM run_rate_lines
     WHERE period_no IS NOT NULL
 ),

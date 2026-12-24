@@ -3,6 +3,19 @@ CREATE MACRO party_name(name) AS
 
 CREATE MACRO party_name_without_code(name) AS party_name(regexp_replace(name, '\s*[\[(][^\])]*[\])]\s*$', ''));
 
+CREATE MACRO party_words(text) AS
+    ' ' || trim(regexp_replace(lower(text), '[^\p{L}\p{N}_]+', ' ', 'g')) || ' ';
+
+CREATE VIEW party_names AS
+WITH loaded AS (SELECT file_id FROM source_files WHERE status = 'loaded')
+SELECT match_key, max(token) AS token FROM mask_values
+WHERE kind IN ('customer', 'vendor') OR (kind <> 'bank_account' AND token IN (
+    SELECT customer FROM register_lines WHERE file_id IN (FROM loaded)
+    UNION SELECT vendor FROM register_lines WHERE file_id IN (FROM loaded)
+    UNION SELECT customer FROM orderbook_lines WHERE file_id IN (FROM loaded)
+    UNION SELECT vendor FROM gstr2b_lines WHERE file_id IN (FROM loaded)))
+GROUP BY match_key;
+
 CREATE VIEW receivable_ends AS
 SELECT period, year_end, period_start_of(period) AS starts FROM fdd_year_ends
 UNION ALL
@@ -21,7 +34,9 @@ SELECT m.*, i.kind,
 FROM recon_match_lines m
 JOIN receivable_runs USING (recon_id)
 JOIN recon_items i ON i.recon_id = m.recon_id AND i.item_no = m.item_no
-WHERE i.kind <> 'fx' AND coalesce(i.note, '') NOT LIKE 'taken back by the bank%';
+WHERE i.kind <> 'fx' AND coalesce(i.note, '') NOT LIKE 'taken back by the bank%'
+QUALIFY m.side <> 'bank' OR m.recon_id = first_value(m.recon_id) OVER (
+    PARTITION BY m.side, m.file_id, m.sheet, m."row" ORDER BY i.kind = 'left_only', m.recon_id DESC);
 
 CREATE VIEW receivable_invoices AS
 WITH gst AS (
@@ -34,24 +49,19 @@ matched AS (
     QUALIFY row_number() OVER (PARTITION BY file_id, sheet, "row" ORDER BY recon_id DESC) = 1
 )
 SELECT r.customer, r.invoice_no, r.invoice_date, r.file_id, r.sheet, r."row", r.amount_inr,
-    CASE WHEN coalesce(r.igst, r.cgst, r.sgst, r.cess) IS NULL
-        THEN CAST(round(r.amount_inr * coalesce((SELECT factor FROM gst), 1), 2) AS DECIMAL(20, 2))
-        ELSE CAST(r.amount_inr + coalesce(r.igst, 0) + coalesce(r.cgst, 0) + coalesce(r.sgst, 0)
-            + coalesce(r.cess, 0) AS DECIMAL(20, 2)) END AS owed_inr,
+    CAST(coalesce(r.amount_inr + register_gst(r.gst_total, r.igst, r.cgst, r.sgst, r.cess),
+        round(r.amount_inr * coalesce((SELECT factor FROM gst), 1), 2)) AS DECIMAL(20, 2)) AS owed_inr,
     m.recon_id, m.item_no, m.kind, m.paid_on
 FROM register_lines_current r LEFT JOIN matched m USING (file_id, sheet, "row")
 WHERE r.kind = 'sales';
 
 CREATE VIEW receivable_balances AS
-WITH names AS (
-    SELECT match_key, any_value(token) AS token FROM mask_values WHERE kind IN ('customer', 'vendor') GROUP BY match_key
-),
-ledgers AS (
+WITH ledgers AS (
     SELECT t.period, coalesce(a.token, b.token, t.ledger) AS customer,
         coalesce(a.token, b.token) IS NOT NULL AS known, t.closing_debit - t.closing_credit AS balance_inr
     FROM trial_balance_current t
-    LEFT JOIN names a ON a.match_key = party_name(t.ledger)
-    LEFT JOIN names b ON b.match_key = party_name_without_code(t.ledger)
+    LEFT JOIN party_names a ON a.match_key = party_name(t.ledger)
+    LEFT JOIN party_names b ON b.match_key = party_name_without_code(t.ledger)
     WHERE t.account = 'trade_receivables'
 )
 SELECT period, customer, sum(balance_inr) AS balance_inr
@@ -185,6 +195,12 @@ sums AS (
     FROM years y CROSS JOIN buckets b
     LEFT JOIN receivable_open_lines o ON o.period = y.period
     GROUP BY y.period, y.year_end, y.basis, b.n, b.bucket
+),
+untested AS (
+    SELECT y.period, sum(i.owed_inr) AS untested_inr
+    FROM years y JOIN receivable_invoices i ON i.invoice_date <= y.year_end AND i.recon_id IS NULL
+    WHERE y.basis = 'bank receipts'
+    GROUP BY y.period
 )
 SELECT s.period, s.year_end, s.bucket, s.open_inr, s.invoices,
     div6(CAST(s.open_inr * 100 AS BIGINT), CAST(t.open_inr * 100 AS BIGINT)) AS share,
@@ -194,10 +210,12 @@ SELECT s.period, s.year_end, s.bucket, s.open_inr, s.invoices,
     s.basis,
     CASE WHEN s.bucket = 'total' THEN r.reported_inr END AS balance_sheet_inr,
     CASE WHEN s.bucket = 'total' THEN CAST(s.open_inr - r.reported_inr AS DECIMAL(20, 2)) END AS difference_inr,
+    CASE WHEN s.bucket = 'total' THEN u.untested_inr END AS untested_inr,
     p.trial_balance_file
 FROM sums s
 JOIN sums t ON t.period = s.period AND t.bucket = 'total'
 JOIN receivables_reported r ON r.period = s.period
+LEFT JOIN untested u ON u.period = s.period
 LEFT JOIN provision_balances p ON p.period = s.period AND p.kind = 'doubtful_debts'
 WHERE s.bucket <> 'not aged' OR s.open_inr <> 0
 ORDER BY s.period, s.n;

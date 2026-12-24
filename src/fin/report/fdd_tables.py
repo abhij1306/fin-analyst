@@ -251,12 +251,14 @@ def receivables_table(data: dict[str, Any], unit: Display) -> str:
             r["period"], r["bucket"], _m(r["open_inr"], unit), str(r["invoices"]),
             _ratio(r["share"]), _m(r["provision_inr"], unit), _ratio(r["coverage"]),
             _m(r["balance_sheet_inr"], unit), _m(r["difference_inr"], unit), r["basis"],
+            _m(r["untested_inr"], unit),
         ]
         for r in data["provisions"]["receivables"]
     ]  # fmt: skip
     return table(
         ["Year end", "Age (days)", "Open", "Invoices", "Share", "Doubtful debts provision",
-         "Coverage of this and older", "Balance sheet", "Difference", "From"],
+         "Coverage of this and older", "Balance sheet", "Difference", "From",
+         "Invoices in no bank run (not aged)"],
         rows,
         "Not loaded: no customer ledgers in the trial balance and no bank receipts matched to "
         "invoices.",

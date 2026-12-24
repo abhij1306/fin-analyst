@@ -19,7 +19,7 @@ from fin.evals.golden import KINDS, LEDGERS, NEEDS, Check
 from fin.evals.score import fin_value
 from fin.paths import company_db_path
 from tests.fdd_netdebt_fixtures import seed
-from tests.helpers import run
+from tests.helpers import fin, run
 
 D = Decimal
 
@@ -408,3 +408,10 @@ def test_other_bank_balances_wait_for_the_user(root: Path) -> None:
         "SELECT debt_class, class_source FROM netdebt_ledger_classes WHERE ledger = 'HDFC Bank'",
     )
     assert got == [(None, None)]
+
+
+def test_full_is_refused_with_a_proposal_file(root: Path, tmp_path: Path) -> None:
+    file = tmp_path / "classes.json"
+    file.write_text("[]", encoding="utf-8")
+
+    assert fin("netdebt", "propose", "acme", str(file), "--full").exit_code == 2

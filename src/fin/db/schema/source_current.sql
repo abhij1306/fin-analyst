@@ -1,3 +1,7 @@
+CREATE MACRO register_gst(total, igst, cgst, sgst, cess) AS
+    coalesce(total, CASE WHEN coalesce(igst, cgst, sgst, cess) IS NOT NULL
+        THEN coalesce(igst, 0) + coalesce(cgst, 0) + coalesce(sgst, 0) + coalesce(cess, 0) END);
+
 CREATE VIEW current_files AS
 SELECT file_id, kind, file_name, period AS file_period, basis FROM source_files
 WHERE status = 'loaded' AND engagement_id = (SELECT max(engagement_id) FROM engagement);

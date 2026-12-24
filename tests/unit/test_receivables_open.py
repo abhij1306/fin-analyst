@@ -148,6 +148,39 @@ def test_receipts_on_account_pay_the_oldest_invoices(con: Any) -> None:
     assert row == (D("600000"), D("0"), D("200000"), D("508000"))
 
 
+def test_a_receipt_matched_in_one_run_is_not_also_on_account_in_another(con: Any) -> None:
+    bank_run(con, (date(2025, 3, 20), "CUST-0001", 354000))
+    con.execute("UPDATE recon_items SET kind = 'matched' WHERE item_no = 5")
+    con.execute("UPDATE recon_match_lines SET item_no = 5 WHERE item_no = 3")
+    con.execute(
+        "INSERT INTO recon_runs SELECT * REPLACE (2 AS recon_id, 'Q1FY26' AS period) "
+        "FROM recon_runs"
+    )
+    con.execute("INSERT INTO recon_items (recon_id, item_no, kind, level, key, difference) "
+                "VALUES (2, 1, 'left_only', 'match', 'k', 0)")  # fmt: skip
+    con.execute(
+        "INSERT INTO recon_match_lines SELECT * REPLACE (2 AS recon_id, 1 AS item_no) "
+        "FROM recon_match_lines WHERE side = 'bank'"
+    )
+    assert [(line[1], line[2]) for line in open_lines(con)] == [
+        ("INV-1", D("118000")), ("INV-2", D("236000")), ("INV-4", D("59000")),
+    ]  # fmt: skip
+
+
+def test_invoices_in_no_bank_run_are_totalled_beside_the_ageing(con: Any) -> None:
+    bank_run(con, (date(2025, 1, 5), "CUST-0001", 1))
+    con.execute("DELETE FROM recon_match_lines WHERE item_no = 1")
+    assert con.execute(
+        "SELECT untested_inr FROM receivable_provision WHERE bucket = 'total'"
+    ).fetchall() == [(D("118000"),)]
+
+
+def test_a_customer_first_masked_as_another_kind_is_known(con: Any) -> None:
+    con.execute("UPDATE mask_values SET kind = 'employee' WHERE token = 'CUST-0001'")
+    books(con, ("Alder Mills", 400000))
+    assert {line[0] for line in open_lines(con)} == {"CUST-0001"}
+
+
 def test_no_receipts_and_no_customer_ledgers_give_no_ageing(con: Any) -> None:
     bank_run(con)
     assert open_lines(con) == []
