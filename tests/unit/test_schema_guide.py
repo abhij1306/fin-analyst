@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+import typer
 
 from fin.audit.errors import SqlFailed
 from fin.audit.logger import Run
@@ -51,7 +52,9 @@ def test_one_view_and_the_text_form(root: Path) -> None:
 
     text = format_schema([view])
 
-    assert text.startswith("fact_sources: Each fact with its file, sheet!cell or page")
+    assert text.startswith(
+        "fact_sources: Where a statement line comes from: file, sheet!cell or page"
+    )
     assert "source_file VARCHAR, source_ref VARCHAR" in text
     assert "\n  e.g. SELECT c.account" in text
 
@@ -82,11 +85,11 @@ RUNS = [
     "SELECT source_ref, label FROM fact_sources WHERE account = 'revenue'",
 ]
 FAILS = [
-    ("SELECT document_id FROM current_facts", "current_facts (fact_id, fact_ids, doc_id,"),
-    ("SELECT input_account FROM metric_inputs", "metric_inputs (fiscal_year, period, scope,"),
-    ("SELECT label FROM current_facts", "label is a column of discrepancies, fact_sources, "),
-    ("SELECT f.source_file FROM facts f", "source_file is a column of fact_sources"),
-]  # fmt: skip
+    ("SELECT document_id FROM current_facts", '"doc_id"'),
+    ("SELECT input_account FROM metric_inputs", '"input_period"'),
+    ("SELECT label FROM current_facts", ". label is a column of discrepancies, fact_sources, "),
+    ("SELECT f.source_file FROM facts f", ". source_file is a column of fact_sources"),
+]
 
 
 @pytest.mark.parametrize("sql", RUNS)
@@ -95,29 +98,48 @@ def test_rewritten_queries_run(root: Path, sql: str) -> None:
 
 
 @pytest.mark.parametrize(("sql", "names"), FAILS)
-def test_a_missing_column_names_the_columns_to_use(root: Path, sql: str, names: str) -> None:
+def test_a_missing_column_names_the_closest_and_nothing_else(
+    root: Path, sql: str, names: str
+) -> None:
     with pytest.raises(SqlFailed) as error:
         run_select(root, "acme", sql)
 
     message = str(error.value)
     assert message.startswith("E504: the query failed: Binder Error:")
     assert names in message
-    assert message.endswith(
-        "`uv run fin schema acme` lists the views for questions and their columns"
+    assert "LINE 1" not in message
+    assert len(message) < 400
+    assert error.value.what_to_do() == "Nothing changed. Fix the statement"
+
+
+def test_an_unknown_table_names_the_closest(root: Path) -> None:
+    with pytest.raises(SqlFailed) as error:
+        run_select(root, "acme", "SELECT 1 FROM curent_facts")
+
+    assert str(error.value) == (
+        "E504: the query failed: Catalog Error: Table with name curent_facts does not exist! "
+        'Did you mean "current_facts"?'
     )
 
 
-def test_other_errors_get_no_hint(root: Path) -> None:
-    with pytest.raises(SqlFailed) as error:
-        run_select(root, "acme", "SELECT 1 FROM no_such_table")
-
-    assert "fin schema" not in str(error.value)
-
-
-def test_a_write_naming_a_missing_column_gets_the_hint(root: Path) -> None:
+def test_a_write_naming_a_missing_column_gets_the_closest(root: Path) -> None:
     run = Run("sql", {}, root)
 
     with pytest.raises(SqlFailed) as error:
         write_sql(run, "acme", "UPDATE company_profile SET name = 'x' WHERE company_code = 1")
 
-    assert "Columns of the tables in the query: company_profile (code," in str(error.value)
+    message = str(error.value)
+    assert '"code"' in message.partition("Candidate bindings: ")[2]
+
+
+def test_a_table_that_is_not_a_question_view_is_described_and_a_wrong_name_gets_the_closest(
+    root: Path,
+) -> None:
+    [view] = describe(root, "acme", "documents")
+    assert format_schema([view]).startswith("documents\n  doc_id INTEGER, ")
+    with pytest.raises(typer.BadParameter, match="there is no curent_facts; the closest: current_"):
+        describe(root, "acme", "curent_facts")
+
+
+def test_the_map_fits_a_chat(root: Path) -> None:
+    assert len(format_schema(describe(root))) < 7_000

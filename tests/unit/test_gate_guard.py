@@ -166,6 +166,8 @@ EXPANDS = (
         ('bash -c "cd /x && uv run fin delete acme --yes"', "Only you take this decision"),
         ("cd /x && $UV run fin query approve acme 1", "Only you take this decision"),
         ("for i in 1 2; do uv run fin query close acme $i; done", "Only you take this decision"),
+        ("uv run fin review confirm acme 1-614 --netdebt", "Only you take this decision"),
+        ("uv run fin review reject acme 3-40 52 --products", "Only you take this decision"),
         ('uv run fin sql acme --write --sql "UPDATE facts SET value = 1"', "This changes loaded"),
         (
             "uv run python -c 'from fin.services.gates import approve_gate'",

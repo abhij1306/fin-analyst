@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
 SYNC = "run `node tools/sync_error_codes.mjs` after editing docs/errors.md"
 ALWAYS_JSON = {
-    "sql", "metric list", "metric show", "metric propose", "metric confirm", "metric reject",
+    "metric list", "metric show", "metric propose", "metric confirm", "metric reject",
     "metric withdraw",
 }  # fmt: skip
 CHANGES = {
@@ -126,8 +126,8 @@ def test_a_failure_prints_its_run_id_and_next_step(data_root: Path) -> None:
     lines = result.output.splitlines()
     assert result.exit_code == 2
     assert lines[0].startswith("E001: ")
-    assert re.fullmatch(r"run \d{8}T\d{6}Z-[0-9a-f]{8}", lines[1])
-    assert lines[2] == f"next: {codes.next_step('E001')}"
+    assert lines[1] == f"next: {codes.next_step('E001')}"
+    assert re.fullmatch(r"run_id \d{8}T\d{6}Z-[0-9a-f]{8}", lines[2])
 
 
 def test_json_mode_prints_one_failure_object_and_keeps_the_exit_code(data_root: Path) -> None:

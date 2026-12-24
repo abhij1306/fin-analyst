@@ -180,7 +180,7 @@ def test_question_answers_from_the_key_with_an_evidence_page(
     pages: dict[str, int],
 ) -> None:
     sql = facts_sql(file, scope, year, accounts, extra)
-    result = fin("sql", company, "--question", question, "--sql", sql, "--evidence")
+    result = fin("sql", company, "--question", question, "--sql", sql, "--evidence", "--json")
     assert result.exit_code == 0, result.output
     answer = json.loads(result.stdout)
 
@@ -235,7 +235,7 @@ def test_question_answers_from_the_key_with_an_evidence_page(
 
 def test_excel_grid_shows_the_label_and_value_around_the_cell(ingested: Path) -> None:
     sql = facts_sql(KESTREL, "standalone", "FY25", ["revenue"])
-    answer = json.loads(fin("sql", "kestrel", "--sql", sql, "--evidence").stdout)
+    answer = json.loads(fin("sql", "kestrel", "--sql", sql, "--evidence", "--json").stdout)
     page = (ingested / "evidence" / f"{answer['query_id']}.html").read_text(encoding="utf-8")
     grid = page[page.index("<table class='grid'>") :]
     assert re.search(
@@ -293,7 +293,7 @@ def test_evidence_flags_a_missing_source_file_with_e604(
     for archived in (root / "archive" / "tarang").iterdir():
         archived.unlink()
 
-    result = fin("sql", "tarang", "--sql", sql, "--evidence")
+    result = fin("sql", "tarang", "--sql", sql, "--evidence", "--json")
 
     assert result.exit_code == 1
     answer = json.loads(result.stdout)
@@ -392,7 +392,7 @@ def test_sql_write_counts_rows_changed_by_a_statement_with_returning(kestrel: Pa
 
 
 def test_a_row_without_a_fact_id_gets_no_provenance(kestrel: Path) -> None:
-    result = fin("sql", "kestrel", "--sql", "SELECT CAST(NULL AS BIGINT) AS fact_id")
+    result = fin("sql", "kestrel", "--json", "--sql", "SELECT CAST(NULL AS BIGINT) AS fact_id")
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["rows"] == [

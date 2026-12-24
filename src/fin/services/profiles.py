@@ -17,7 +17,7 @@ from itertools import count
 from pathlib import Path
 from typing import Any
 
-from fin.actor import CLAUDE, label
+from fin.actor import CLAUDE, decided_by
 from fin.audit.errors import LayoutUnknown, ProfileDraftInvalid, ProfileUnknown
 from fin.audit.logger import Run
 from fin.config import load_config
@@ -308,7 +308,8 @@ def decide(root: Path, key: str, target: str, *, via: str, actor: str) -> Action
         store_decision(run, dictionary_db_path(run.root), "column_profiles", "profile_id", row,
                        decided, store="profile", company=None)  # fmt: skip
         run.event("profile", f"{row['name']} {target}", context={"id": row["profile_id"]})
-        done = f"profile {row['name']} {target} by {label(decided['actor'])}"
+        who = decided_by(decided["actor"], decided["on_request"])
+        done = f"profile {row['name']} {target} by {who}"
         if target == "confirmed" and row["file_name"]:
             name, kind = as_argument(Path(row["file_name"])), row["kind"]
             return [
@@ -336,7 +337,7 @@ def _shipped(name: str) -> dict[str, Any]:
 
 def _shown(row: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in row.items() if k != "preview"}
-    out["actor_label"] = label(str(row["actor"]))
+    out["actor_label"] = decided_by(row["actor"], row.get("on_request"))
     out["preview"] = json.loads(row["preview"]) if row.get("preview") else None
     return out
 

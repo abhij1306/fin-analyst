@@ -19,7 +19,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from fin.actor import label
+from fin.actor import decided_by
 from fin.audit.errors import DataFolderNotWritable, TemplateChangeRefused, TemplateUnconfirmed
 from fin.audit.logger import Run
 from fin.db.conn import connect, utcnow
@@ -53,7 +53,7 @@ def rows(root: Path, name: str | None = None) -> list[dict[str, Any]]:
     sql = "SELECT * FROM data_templates WHERE ? IS NULL OR name = ? ORDER BY template_id"
     with connect(path) as con:
         found = fetch_dicts(con, sql, [name, name])
-    return [r | {"actor_label": label(str(r["actor"]))} for r in found]
+    return [r | {"actor_label": decided_by(r["actor"], r["on_request"])} for r in found]
 
 
 def _one(found: list[dict[str, Any]], status: str) -> dict[str, Any] | None:
@@ -136,7 +136,7 @@ def _insert(run: Run, name: str, text: str, status: str, actor: str) -> dict[str
     changed(run, "template", name, action, actor, row, company=None, sha256=row["sha256"],
             backup_path=copy)  # fmt: skip
     run.event("templates", f"template {name} {action}")
-    return row | {"actor_label": label(actor)}
+    return row | {"actor_label": decided_by(row["actor"], row["on_request"])}
 
 
 def _move(run: Run, row: dict[str, Any], target: str, actor: str) -> dict[str, Any]:
@@ -145,7 +145,7 @@ def _move(run: Run, row: dict[str, Any], target: str, actor: str) -> dict[str, A
     store_decision(run, dictionary_db_path(run.root), "data_templates", "template_id", row,
                    decided, store="template", company=None)  # fmt: skip
     run.event("templates", f"template {row['name']} {target}")
-    return row | decided | {"actor_label": label(decided["actor"])}
+    return row | decided | {"actor_label": decided_by(decided["actor"], decided["on_request"])}
 
 
 def _put(run: Run, path: Path, text: str | None) -> None:

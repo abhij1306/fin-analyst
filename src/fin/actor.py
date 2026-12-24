@@ -27,6 +27,12 @@ def label(actor: str) -> str:
     return actor.removeprefix(AI_PREFIX)
 
 
+def decided_by(actor: str, on_request: bool | None) -> str:
+    """How output names who decided: the user, also when Claude ran the command because the user
+    asked (`on_request`); a proposal is its author's."""
+    return f"the user (entered by {label(actor)})" if on_request else label(actor)
+
+
 def from_environment() -> str:
     """The CLI's actor: CLAUDE when Claude Code runs the command (CLAUDECODE is set), else USER.
     Only the CLI calls this; services take the actor as an argument."""

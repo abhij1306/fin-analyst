@@ -142,6 +142,7 @@ def test_standard_statements_view_is_in_fin_query(root: Path) -> None:
         [
             "sql",
             "acme",
+            "--json",
             "--question",
             "What is not explained?",
             "--sql",
@@ -196,6 +197,7 @@ def test_metrics_for_per_share_figures_exceptional_items_and_tax(root: Path) -> 
         [
             "sql",
             "acme",
+            "--json",
             "--question",
             "Per share and earnings quality",
             "--sql",
@@ -255,7 +257,7 @@ def test_ebitda_leaves_out_exceptional_items(data_root: Path, tmp_path: Path) ->
         "('ebitda', 'ebitda_margin', 'ebitda_growth', 'interest_cover', 'ebit') "
         "ORDER BY period, metric"
     )
-    result = runner.invoke(app, ["sql", "zeta", "--question", "EBITDA", "--sql", sql])
+    result = runner.invoke(app, ["sql", "zeta", "--json", "--question", "EBITDA", "--sql", sql])
 
     assert result.exit_code == 0, result.output
     rows = json.loads(result.stdout)["rows"]
@@ -278,6 +280,7 @@ def test_ebitda_leaves_out_exceptional_items(data_root: Path, tmp_path: Path) ->
         [
             "sql",
             "zeta",
+            "--json",
             "--question",
             "EBITDA inputs",
             "--sql",

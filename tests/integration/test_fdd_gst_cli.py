@@ -42,7 +42,9 @@ def test_gst_returns_tax_ledgers_and_reconciliations(root: Path, tmp_path: Path)
     assert "GSTR-3B FY25: 3 months" in gstr3b.stdout
 
     listed = fin("map", "tax", "acme")
-    assert "13 trial balance ledgers with no tax class" in listed.stdout
+    assert (
+        "12 trial balance ledgers with no tax class, and 1 customers' and vendors'" in listed.stdout
+    )
     proposals = tmp_path / "tax.json"
     proposals.write_text(
         json.dumps(
@@ -63,11 +65,12 @@ def test_gst_returns_tax_ledgers_and_reconciliations(root: Path, tmp_path: Path)
 
     assert stored.exit_code == 0
     assert "8 tax ledger proposals stored" in stored.stdout
-    assert waiting.stdout.startswith("tax ledger #1 [proposed] 'Output CGST' (Duties & Taxes)")
+    assert waiting.stdout.startswith("acme #1-2 (2) [proposed] -> gst_output (confidence 0.9): ")
+    assert "'Output CGST', 'Output SGST'" in waiting.stdout
     assert before.exit_code == 2
     assert "E840" in before.stderr
     assert confirmed.exit_code == 0, confirmed.output
-    assert "tax ledger #8 'MAT Credit Entitlement' confirmed as mat_credit" in confirmed.stdout
+    assert "Tax ledger classes: 8 confirmed (1-8)" in confirmed.stdout
     assert "tax ledger #6 'TDS Payable' rejected" in rejected.stdout
     assert wrong.exit_code == 2
     assert books.exit_code == 0, books.output
@@ -98,7 +101,7 @@ def test_tax_charge_reads_the_statements(
     facts = answer_key["companies"]["kestrel"]["facts"]["standalone"]["FY25"]
 
     result = fin(
-        "sql", "kestrel", "--sql",
+        "sql", "kestrel", "--json", "--sql",
         "SELECT effective_tax_rate, total_tax = current_tax AS same, deferred_tax "
         "FROM tax_charge WHERE scope = 'standalone' AND period = 'FY25'",
     )  # fmt: skip

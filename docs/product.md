@@ -568,17 +568,20 @@ figure already stated (withdraw it first with `fin fact unstate`; E408 for an un
 
 - `fin schema` lists the views meant for questions, from the statements and metrics to customers, products, ledgers,
   the current part year, net debt, headcount and differences, with their columns and a line of meaning; `--table <view>`
-  gives one view's types and an example. `fact_sources` joins a fact to its file, `source_ref`, sheet,
+  gives one view's types and an example, `--table plain` the files stored as tables with their columns (tables with the
+  same columns on one line). `fact_sources` joins a fact to its file, `source_ref`, sheet,
   cell, page, printed label and section, confirmation, reader and document status (`JOIN fact_sources USING
   (fact_id)`).
 - The raw source tables (`trial_balance`, `ledger_entries`, `register_lines`, ...) keep the rows of replaced files. Each
   has a view of the current ones (`trial_balance_current`, `ledger_entries_current`, `register_lines_current`, ...).
-- **Flags**: `fin sql` adds `flags` when a query reads a raw table that holds replaced rows, and when a held document or
+- **Flags**: `fin sql` ends with a flag when a query reads a raw table that holds replaced rows, and when a held document or
   an accepted finding covers a period of the result.
-- `fin sql` prints the first 100 rows, says how many there are, and prints every row with `--limit 0`.
+- `fin sql` prints a table: the rows that fit about 2,000 tokens and how many there are (`--limit 0`: every row). A
+  value the same in every row is said once, a number has at most 6 decimals, and `source` gives the file by number,
+  the cell, and "unconfirmed" or who read it. `--json` gives the exact values.
 - `fin sql` runs with file access closed (no `read_csv`, `read_blob`, `glob` or `COPY` of a file: not the originals,
-  logs or exports). `--question` saves the question; `--evidence` writes an evidence page. An unknown column (E504)
-  lists the columns of the tables named and the question views that have one of that name. SQL naming `mask_values`, or
+  logs or exports). `--question` saves the question; `--evidence` writes an evidence page. A statement that
+  fails (E504) prints DuckDB's message and the closest column or table names. SQL naming `mask_values`, or
   calling a table function other than the few fin allows (`unnest`, `range`, `json_each`, `duckdb_columns` and the like;
   the refusal lists them), is refused (E810), read from DuckDB's own tokens with comments left out.
 - `fin sql --write` backs up the company database, runs the statements in one transaction, logs them and checks the

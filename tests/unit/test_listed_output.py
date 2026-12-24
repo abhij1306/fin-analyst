@@ -102,15 +102,19 @@ def data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.usefixtures("data")
-def test_sql_prints_a_hundred_rows_and_the_count_of_all() -> None:
-    sql = "SELECT unnest(range(250)) AS n"
+def test_sql_prints_the_rows_that_fit_and_the_count_of_all() -> None:
+    sql = "SELECT n, 'row ' || repeat('x', 90) || n AS text FROM unnest(range(250)) t(n)"
 
     def read(*args: str) -> dict[str, Any]:
-        return json.loads(fin("sql", "acme", "--sql", sql, *args).stdout)
+        return json.loads(fin("sql", "acme", "--json", "--sql", sql, *args).stdout)
 
     cut = read()
-    assert (cut["row_count"], len(cut["rows"])) == (250, 100)
-    assert cut["note"].startswith("showing 100 of 250")
+    assert cut["row_count"] == 250
+    assert len(cut["rows"]) < 250
+    assert cut["note"].startswith(f"showing {len(cut['rows'])} of 250")
+    text = fin("sql", "acme", "--sql", sql).stdout.splitlines()
+    assert text[0] == cut["note"]
+    assert len(text) == len(cut["rows"]) + 2
     assert len(read("--limit", "3")["rows"]) == 3
     whole = read("--limit", "0")
     assert len(whole["rows"]) == 250

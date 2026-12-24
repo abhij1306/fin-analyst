@@ -6,7 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fin.actor import label
+from fin.actor import decided_by
 from fin.audit.errors import DependencyMissing, PlaybookChangeRefused, PlaybookEntryInvalid
 from fin.audit.logger import Run
 from fin.playbook import entries as changes
@@ -23,7 +23,10 @@ FILE = "playbook.toml"
 
 
 def _entry(entry: Entry, found: list[Setting]) -> dict[str, Any]:
-    return asdict(entry) | {"actor_label": label(entry.actor), "settings": named_in(entry, found)}
+    return asdict(entry) | {
+        "actor_label": decided_by(entry.actor, entry.on_request),
+        "settings": named_in(entry, found),
+    }
 
 
 def _mine(entry: Entry, company: str | None) -> bool:
@@ -36,7 +39,7 @@ def entry(root: Path, text: str) -> dict[str, Any]:
     found = load(root).get(changes.entry_id(text))
     if found is None:
         raise PlaybookChangeRefused(f"no playbook entry {text.strip()[:20]} (fin playbook list)")
-    return asdict(found) | {"actor_label": label(found.actor)}
+    return asdict(found) | {"actor_label": decided_by(found.actor, found.on_request)}
 
 
 def show(root: Path, company: str | None, topic: str | None = None) -> dict[str, Any]:

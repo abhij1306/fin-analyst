@@ -141,9 +141,14 @@ def reject(run: Run, company: str, ids: list[int], *, actor: str) -> list[dict[s
     return mapping_table.reject(run, company, SPEC, ids, actor=actor)
 
 
+PRODUCTS = 3
+
+
 def products(row: dict[str, Any]) -> str:
-    """The products the customer bought in the loaded sales registers ("" for none)."""
-    return ", ".join(row["products"] or [])
+    """The first products the customer bought in the loaded sales registers ("" for none)."""
+    bought = row["products"] or []
+    more = f" and {len(bought) - PRODUCTS} more" if len(bought) > PRODUCTS else ""
+    return ", ".join(bought[:PRODUCTS]) + more
 
 
 def proposed_sector(row: dict[str, Any]) -> str:

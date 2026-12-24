@@ -42,7 +42,7 @@ def accepted(root: Path) -> list[tuple[str, int]]:
 
 
 def test_many_of_one_kind_are_one_line_with_a_count_and_an_example(root: Path) -> None:
-    shown = fin_output("findings", "list", "acme", "--full")
+    shown = fin_output("findings", "list", "acme")
 
     assert "#1 to #5, 5 of row_left_out, e.g. " in shown
     assert "line 1 of row_left_out" in shown and "line 2 of row_left_out" not in shown
@@ -112,7 +112,7 @@ def test_a_difference_is_accepted_by_its_check_not_with_every_other_one(root: Pa
                 [check],
             )
     assert "accept acme --file fs.xlsx --kind balance_sheet_tie" in fin_output(
-        "findings", "list", "acme", "--full"
+        "findings", "list", "acme"
     )
 
     fin_output("findings", "accept", "acme", "--file", "fs.xlsx", "--kind", "balance_sheet_tie")

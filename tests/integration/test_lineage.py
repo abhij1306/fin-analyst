@@ -33,7 +33,7 @@ def root(init_root: Path, tmp_path: Path) -> Path:
 
 
 def select(sql: str, *extra: str) -> dict[str, object]:
-    result = fin("sql", "acme", "--sql", sql, *extra)
+    result = fin("sql", "acme", "--sql", sql, "--json", *extra)
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout)
 
@@ -124,7 +124,7 @@ def test_an_archived_workbook_that_cannot_be_opened_is_e604(
     archived.write_bytes(b"not a workbook")
     sql = "SELECT fact_id FROM current_facts WHERE account = 'revenue' AND period = 'FY25'"
 
-    result = fin("sql", "kestrel", "--sql", sql, "--evidence")
+    result = fin("sql", "kestrel", "--sql", sql, "--evidence", "--json")
 
     assert result.exit_code == 1, result.output
     answer = json.loads(result.stdout)

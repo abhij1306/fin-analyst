@@ -349,7 +349,7 @@ def test_the_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     listed = fin(app, ["review", "list", "acme", "--customers"])
     assert listed.exit_code == 0, listed.output
-    assert f"[pending] {t['C0']}: 3 sales lines" in listed.stdout
+    assert f"[pending] no proposal: '{t['C0']}', " in listed.stdout
 
     proposals = root / "proposals.json"
     proposals.write_text(

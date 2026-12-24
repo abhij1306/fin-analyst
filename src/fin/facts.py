@@ -32,7 +32,7 @@ from typing import Any
 
 import duckdb
 
-from fin.actor import is_ai, label
+from fin.actor import decided_by, is_ai
 from fin.audit.errors import (
     DependencyMissing,
     FigureCannotBeCorrected,
@@ -520,9 +520,10 @@ def list_corrected(root: Path, company: str) -> list[dict[str, Any]]:
 
 
 def format_corrected(row: dict[str, Any]) -> str:
+    who = decided_by(row["actor"], row["on_request"])
     return (
         f"correction #{row['correction_id']}: fact {row['fact_id']} {row['account']} "
         f"{row['period']} {row['scope']} ({row['file_name']} {row['source']}) "
-        f"{row['original_value']} -> {row['value']}, corrected by {label(row['actor'])}: "
+        f"{row['original_value']} -> {row['value']}, corrected by {who}: "
         f"{row['reason']}"
     )

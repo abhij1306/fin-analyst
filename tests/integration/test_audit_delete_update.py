@@ -129,7 +129,7 @@ def kestrel_with_files(kestrel: Path) -> Path:
     (kestrel / "inbox" / "kestrel" / "new.xlsx").write_text("x")
     (kestrel / "inbox" / "other").mkdir(parents=True)
     sql = "SELECT f.fact_id, f.value FROM facts f WHERE f.account = 'revenue'"
-    query = invoke("sql", "kestrel", "--question", "revenue?", "--sql", sql, "--evidence")
+    query = invoke("sql", "kestrel", "--question", "revenue?", "--sql", sql, "--evidence", "--json")
     assert query.exit_code == 0, query.output
     query_id = json.loads(query.stdout)["query_id"]
     assert (kestrel / "evidence" / f"{query_id}.html").is_file()

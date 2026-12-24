@@ -33,7 +33,7 @@ def test_source_files_load_with_ledgers_as_filed(root: Path, tmp_path: Path) -> 
     vouchers = fin("ingest", "acme", str(lv), "--kind", "ledger_vouchers")
     findings = fin("findings", "list", "acme")
     sql = 'SELECT ledger, particulars FROM ledger_entries ORDER BY sheet, "row"'
-    entries = fin("sql", "acme", "--sql", sql)
+    entries = fin("sql", "acme", "--json", "--sql", sql)
 
     assert loaded.exit_code == 0, loaded.output
     assert loaded.stdout.startswith(

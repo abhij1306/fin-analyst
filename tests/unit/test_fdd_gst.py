@@ -191,7 +191,12 @@ def test_tax_ledger_proposals_need_review(loaded: Path) -> None:
     assert rejected["status"] == "rejected"
     with pytest.raises(TaxLedgerInvalid, match="has no proposed class"):
         tax_ledgers.confirm(r, "acme", [row["tax_ledger_id"]], actor=USER)
-    assert any(x["ledger"] == "Output CGST" for x in tax_ledgers.unclassified(r, "acme"))
+    rows, left_out = tax_ledgers.unclassified(r, "acme")
+    names = {x["ledger"] for x in rows}
+    assert "Output CGST" in names
+    assert (left_out, "Sundry Debtors" in names) == (1, False)
+    everything, none = tax_ledgers.unclassified(r, "acme", parties=True)
+    assert (len(everything), none) == (len(rows) + 1, 0)
 
 
 @pytest.mark.parametrize(

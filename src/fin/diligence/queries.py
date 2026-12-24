@@ -335,6 +335,12 @@ def set_status(
         return [_get(con, engagement, company, query_id) for query_id in ids]
 
 
+def movable(run: Run, company: str, target: str) -> list[int]:
+    """The ids of the open engagement's queries that may become `target`."""
+    rows = list_queries(run, company)
+    return [row["query_id"] for row in rows if allowed(row["status"], target)]
+
+
 def list_queries(run: Run, company: str, status: str | None = None) -> list[dict[str, Any]]:
     """The open engagement's queries (only those in `status` when given), by id."""
     with company_database(run, company) as con:

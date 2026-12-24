@@ -419,6 +419,15 @@ ORDER BY f.finding_id,
 """
 
 
+def open_ids(run: Run, company: str) -> list[int]:
+    path = company_db_path(run.root, company)
+    if not path.is_file():
+        return []
+    with connect(path) as con:
+        rows = con.execute("SELECT finding_id FROM findings WHERE status = 'open'").fetchall()
+    return [finding_id for (finding_id,) in rows]
+
+
 def list_findings(run: Run, company: str) -> list[dict[str, Any]]:
     """Open findings first, then accepted ones, with both values and both sources; a difference
     with another document has its `lines` over the tolerance (`document_differences`)."""

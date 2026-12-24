@@ -9,15 +9,17 @@ from pathlib import Path
 from typing import Any
 
 from fin import findings_grouped
-from fin.audit.errors import InvalidMapping
+from fin.audit.errors import DiligenceChangeRefused, FindingNotOpen, InvalidMapping
 from fin.audit.logger import Run
 from fin.backup import backup
 from fin.diligence import adjustments, gates, netdebt_items, payroll, provisions, queries
 from fin.diligence.engagement import company_database, require_open
 from fin.fdd import findings as fdd
-from fin.findings import accept, recheck_held
+from fin.findings import accept, open_ids, recheck_held
+from fin.ids import Ids, chosen, left_out, logged, spelled
 from fin.map import review, review_confirm
 from fin.map.dictionary import STATEMENTS
+from fin.output.listed import counted
 from fin.paths import company_db_path, dictionary_db_path
 from fin.reconcile.store import stale_queries
 from fin.reference import lines as reference_lines
@@ -57,7 +59,7 @@ def _rechecked(run: Run, company: str, changed: set[int]) -> list[str]:
 def confirm_mappings(
     root: Path,
     company: str,
-    ids: list[int],
+    ids: Ids,
     *,
     via: str,
     actor: str,
@@ -76,17 +78,20 @@ def confirm_mappings(
         done = review_confirm.confirm(
             run, company, ids, account, scope, name, parent, actor=actor, each=each
         )
-        lines = [
-            f"#{i} confirmed ({scope} scope); {facts} facts updated" for i, facts in done.items
-        ]
-        lines += [
-            f"#{item['id']} not confirmed: confidence {item['confidence']} is below "
-            f"{review_confirm.BULK_CONFIDENCE}; confirm it on its own or with --each"
-            for item in done.skipped
-        ]
+        numbers = [i for i, _ in done.items]
+        lines = counted(
+            [f"#{i} confirmed ({scope} scope); {facts} facts updated" for i, facts in done.items],
+            f"{len(numbers)} labels confirmed ({scope} scope): {spelled(numbers)}",
+        )
+        if done.skipped:
+            lines.append(
+                f"#{spelled([item['id'] for item in done.skipped])} not confirmed: confidence "
+                f"below {review_confirm.BULK_CONFIDENCE}; confirm each on its own or with --each"
+            )
+        lines += left_out(ids, done.bare)
         return lines + _rechecked(run, company, done.doc_ids)
 
-    args = {"company": company, "ids": ids, "account": account, "scope": scope}
+    args = {"company": company, "ids": logged(ids), "account": account, "scope": scope}
     args |= {"name": name, "parent": parent, "each": each, "via": via, "actor": actor}
     return perform(root, "review confirm", args, body)
 
@@ -129,25 +134,23 @@ def set_mapping(
     )
 
 
-def reject_mappings(
-    root: Path, company: str, ids: list[int], *, via: str, actor: str
-) -> ActionResult:
+def reject_mappings(root: Path, company: str, ids: Ids, *, via: str, actor: str) -> ActionResult:
     """`fin review reject`: the items' facts stay unconfirmed."""
 
     def body(run: Run) -> list[str]:
         _back_up(run, company, dictionary=True)
-        review.reject(run, company, ids, actor=actor)
-        return [f"#{item_id} rejected" for item_id in dict.fromkeys(ids)]
+        picked = review.reject(run, company, ids, actor=actor)
+        lines = [f"#{item_id} rejected" for item_id in picked]
+        return counted(lines, f"{len(picked)} labels rejected: {spelled(picked)}")
 
-    return perform(
-        root, "review reject", {"company": company, "ids": ids, "via": via, "actor": actor}, body
-    )
+    args = {"company": company, "ids": logged(ids), "via": via, "actor": actor}
+    return perform(root, "review reject", args, body)
 
 
 def accept_findings(
     root: Path,
     company: str,
-    ids: list[int],
+    ids: Ids,
     *,
     via: str,
     actor: str,
@@ -159,7 +162,10 @@ def accept_findings(
     deal page, each with every finding it stands for (`fin.findings_grouped`)."""
 
     def body(run: Run) -> list[str]:
-        given = findings_grouped.open_ids(run, company, *of) if of else ids
+        if of:
+            given = findings_grouped.open_ids(run, company, *of)
+        else:
+            given = chosen(ids, open_ids(run, company), FindingNotOpen)
         given = findings_grouped.whole(run, company, given) if rows else given
         _back_up(run, company)
         lines = [f"{len(given):,} findings accepted"] if len(given) > len(ids) else []
@@ -173,7 +179,7 @@ def accept_findings(
             )
         return lines
 
-    args: dict[str, Any] = {"company": company, "ids": ids, "via": via, "actor": actor}
+    args: dict[str, Any] = {"company": company, "ids": logged(ids), "via": via, "actor": actor}
     args |= {"file": of[0], "kind": of[1]} if of else {}
     return perform(root, "findings accept", args, body)
 
@@ -181,7 +187,7 @@ def accept_findings(
 def set_query_status(
     root: Path,
     company: str,
-    ids: list[int],
+    ids: Ids,
     target: str,
     *,
     via: str,
@@ -192,12 +198,17 @@ def set_query_status(
     carries the user's reason."""
 
     def body(run: Run) -> list[str]:
-        rows = queries.set_status(run, company, ids, target, note=reason)
-        return [queries.format_query(row) for row in rows]
+        waiting = queries.movable(run, company, target)
+        picked = chosen(ids, waiting, DiligenceChangeRefused)
+        rows = queries.set_status(run, company, picked, target, note=reason)
+        return counted(
+            [queries.format_query(row) for row in rows],
+            f"{len(picked)} queries {target}: {spelled(picked)}",
+        )
 
     args: dict[str, Any] = {
         "company": company,
-        "ids": ids,
+        "ids": logged(ids),
         "reason": reason,
         "via": via,
         "actor": actor,

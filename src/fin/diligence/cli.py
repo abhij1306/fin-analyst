@@ -31,6 +31,7 @@ from fin.diligence.cli_options import (
     text_option,
 )
 from fin.forensic.handoff import raise_from_flags
+from fin.ids import parse, spelled
 from fin.output.as_json import echo
 from fin.output.listed import FullOption, echo_rows
 from fin.paths import data_dir
@@ -63,6 +64,11 @@ def query_list(
             typer.echo("[]" if json_output else f"{company} has no open engagement: no queries")
             return
         rows = queries.list_queries(run, company, status)
+        if status is None and not (json_output or full):
+            done = [row["query_id"] for row in rows if row["status"] in ("closed", "withdrawn")]
+            rows = [row for row in rows if row["query_id"] not in done]
+            if done:
+                typer.echo(f"closed or withdrawn: #{spelled(done)} (--status lists them)")
         echo_rows(rows, json_output, queries.format_query, "no queries", full)
 
     execute("query list", {"company": company, "status": status, "json": json_output}, body)
@@ -236,7 +242,7 @@ def _status_command(name: str, target: str, doc: str) -> None:
     def command(company: CompanyArg, ids: QueryIds) -> None:
         show(
             decisions.set_query_status(
-                data_dir(), company, ids, target, via="cli", actor=from_environment()
+                data_dir(), company, parse(ids), target, via="cli", actor=from_environment()
             )
         )
 
@@ -301,7 +307,8 @@ def query_withdraw(
         str, typer.Option("--reason", callback=text_option, help="Why it is dropped.")
     ],
     ids: Annotated[
-        list[int] | None, typer.Argument(help="Query ids from `fin query list`.")
+        list[str] | None,
+        typer.Argument(help="Query ids from `fin query list` (3 7 10-40)."),
     ] = None,
     stale: Annotated[
         bool,
@@ -319,7 +326,7 @@ def query_withdraw(
     elif ids and not stale:
         show(
             decisions.set_query_status(
-                root, company, ids, "withdrawn", via="cli", actor=by, reason=reason
+                root, company, parse(ids), "withdrawn", via="cli", actor=by, reason=reason
             )
         )
     else:

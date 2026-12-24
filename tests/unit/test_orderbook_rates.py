@@ -92,7 +92,9 @@ def test_the_latest_rate_stated_is_used_and_every_one_is_audited(root: Path) -> 
     assert [e[1] for e in events] == ["stated", "stated"]
     assert [d["rate"] for d in details] == ["80.000000", "84.100000"]
     assert [d["actor"] for d in details] == [USER, CLAUDE]
-    assert "stated by Claude" in rates.format_rate(rates.list_rates(run(root), "acme")[0])
+    assert "stated by the user (entered by Claude)" in rates.format_rate(
+        rates.list_rates(run(root), "acme")[0]
+    )
     assert [d["run_id"] for d in details] == [first.run_id, second.run_id]
     assert [r["rate"] for r in rates.list_rates(run(root), "acme")] == [Decimal(RATE)]
 

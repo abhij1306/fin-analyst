@@ -36,7 +36,7 @@ from fin.discrepancies.view import add_view as add_discrepancies
 from fin.paths import company_db_path
 from fin.query.evidence import write_evidence
 from fin.query.flags import flags
-from fin.query.guide import column_hint
+from fin.query.guide import cause
 from fin.rebuilt.view import add_views
 
 NO_SOURCE = "no source"
@@ -119,7 +119,7 @@ def check_select(con: duckdb.DuckDBPyConnection, sql: str) -> None:
     try:
         statements = con.extract_statements(sql)
     except duckdb.Error as exc:
-        raise SqlFailed(f"cannot parse the SQL: {exc}") from exc
+        raise SqlFailed(f"cannot parse the SQL: {cause(con, exc)}") from exc
     kinds = [statement.type for statement in statements]
     if kinds != [duckdb.StatementType.SELECT]:
         found = ", ".join(kind.name for kind in kinds) or "nothing"
@@ -146,9 +146,7 @@ def run_select(root: Path, company: str, sql: str) -> list[dict[str, Any]]:
         try:
             rows = fetch_dicts(con, sql)
         except duckdb.Error as exc:
-            cause = " ".join(str(exc).split())
-            hint = column_hint(con, sql, cause, company)
-            raise SqlFailed(f"the query failed: {cause}{hint}") from exc
+            raise SqlFailed(f"the query failed: {cause(con, exc)}") from exc
         columns = rows[0] if rows else {}
         key = next((name for name in ("fact_ids", "fact_id", "raw_id") if name in columns), None)
         if key is None and "stated_id" not in columns:
@@ -279,4 +277,4 @@ def query(
     }
     out |= {"rows_without_source": unsourced} if unsourced else {}
     out |= {"flags": said} if said else {}
-    return out | {"rows": to_json_rows(rows)}
+    return out | {"rows": rows}
