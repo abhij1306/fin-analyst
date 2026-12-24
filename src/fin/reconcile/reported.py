@@ -3,11 +3,13 @@ the figure the company reports (docs/diligence.md, "Registers and the reported f
 per annual period.
 
 Left is the register's Amount in Rs (before GST) by invoice date, right the standalone statements'
-figure: revenue; or what was bought, purchases of stock-in-trade plus cost of materials consumed
-with the change in raw material stock added back. Materials consumed without both years' raw
-material stock is not what was bought: the line is not_reconciled and gives both figures. A register
-above the reported figure lists what in it can explain the amount (`causes.py`). The note
-says what the comparison leaves out; fin works out none of it.
+figure: revenue; or what was
+bought, purchases of stock-in-trade plus cost of materials consumed with the change in raw material
+stock added back. Materials consumed without both years' raw material stock is not what was bought:
+the line is not_reconciled and gives both figures. What can explain the difference (`causes.py`) is
+listed beside it and never reduces it: ledgers that alone make up the sales difference, and what a
+register above the reported figure holds. The note says what the comparison leaves out; fin works
+out none of it.
 """
 
 from dataclasses import dataclass
@@ -122,8 +124,14 @@ def compute(
             right += change
             note = f"reported includes {rupees(change)}, the raw material stock change; {note}"
     year = stored(con)[period]
+    apart = (
+        causes.apart(con, engagement["engagement_id"], period, total - right)
+        if spec is SALES else []
+    )  # fmt: skip
+    if apart:
+        note = f"the ledgers named make up the whole difference, inferred from the amounts; {note}"
     above = ZERO if kind else total - right
-    found = causes.lines(con, engagement, (period, year.start, year.end), spec.kind, above)
+    found = apart + causes.lines(con, engagement, (period, year.start, year.end), spec.kind, above)
     note = "; ".join(x for x in (causes.summary(found), note) if x)
     line = make_line(
         "reported", f"{spec.what} {period}", total, right,

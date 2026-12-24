@@ -38,7 +38,7 @@ SEEDS = [
     f"'p', 'loaded', {AUDIT})",
     "INSERT INTO ledger_accounts (ledger, status, account, run_id, changed_at) "
     f"VALUES ('Sales', 'confirmed', 'revenue', {AUDIT})",
-    f"INSERT INTO payroll_units VALUES (1, 'annual', {AUDIT})",
+    f"INSERT INTO payroll_units VALUES (1, 'annual', {AUDIT}, NULL)",
     "INSERT INTO bank_statements (file_id, bank, account, currency, period_start, period_end, "
     "opening_balance, opening_from, closing_balance, closing_from, total_debits, total_credits, "
     "line_count, ties, reader, run_id) VALUES (1, 'B', 'TOKEN', 'INR', DATE '2023-04-01', "

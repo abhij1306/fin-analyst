@@ -3,7 +3,9 @@ header_rows = 2
 
 [columns]
 "Particulars" = "name"
+"Opening Balance" = "opening"
 "Closing Balance" = "balance"
+"Dr/Cr" = "dr_cr"
 
 [rows]
 group = "bold"

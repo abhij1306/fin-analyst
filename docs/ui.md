@@ -13,7 +13,7 @@ pressed. Nothing runs a server on the user's computer.
 | Mappings | Statement labels waiting for an account, then each review kind (ledgers, customer sectors, revenue classes, merges, groups, tax classes, related parties, net debt, bank matches, stock groups, measures), the least sure first, with confidence and reason; a ledger also with its Tally group and latest balance | Confirm, Reject |
 | Statements | The databook: annual line items by period, in the display unit (the quarters or halves when the company has no year) | Nothing |
 | Bridge | The adjustments with their view (investor, seller, both), the EBITDA bridge per scope and period, and the P&L reported, adjusted and as adjusted, down to EBITDA | Accept, Reject (with a reason) an adjustment |
-| Differences | Every difference: reconciliation, period, line, kind, both amounts, what is unexplained and its query, from the headline figure down to the invoice; opened, both sides by name with their source | Nothing (Claude raises queries from it) |
+| Differences | The largest 200 differences of each reconciliation (with more, a count and total of all first): reconciliation, period, line, kind, both amounts, what is unexplained and its query, from the headline figure down to the invoice; opened, both sides by name with their source | Nothing (Claude raises queries from it) |
 | Queries | The engagement's queries | Approve, Mark sent, Close, Withdraw (with a reason) |
 
 Ledger drill-downs, settings, status and setup are in chat: ask Claude.

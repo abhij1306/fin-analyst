@@ -14,8 +14,12 @@ what the rows mean and holds the rest of the payroll contract:
   (`fin payroll confirm-unit`, table `payroll_units`), and fin warns when the amounts look monthly
   (`looks_monthly`: a median below the playbook rule `payroll_monthly_below`, rupees a year, named
   with its source) at load, in `confirm_unit` and in G1;
-- gate G1 gains one line per loaded payroll file, "unit confirmed annual by the user" (`checklist`,
-  used by `fin.diligence.gates`); an engagement with no payroll file has no such line.
+- a part year's file may hold the total of its months: the user says how many (`--months`, stored as
+  `payroll_units.months`), and it is then the stub's when they are the stub's months
+  (`covers_stub`);
+- gate G1 gains one line per loaded payroll file, "unit confirmed annual by the user" (or the
+  stub's months' total; `checklist`, used by `fin.diligence.gates`); an engagement with no payroll
+  file has no such line.
 """
 
 from dataclasses import dataclass
@@ -35,7 +39,7 @@ from fin.diligence.mask import Masker
 from fin.extract.ledger import Table, number, parse_date
 from fin.extract.profiles import Profile, norm
 from fin.extract.units import to_rupees
-from fin.periods import Calendar
+from fin.periods import Calendar, months_between
 from fin.playbook import values
 from fin.playbook.resolve import Resolved
 from fin.unread import Unreadable, cell, left_out, no_rows
@@ -169,7 +173,16 @@ def summary(
     return lines
 
 
-def confirm_unit(run: Run, company: str, ref: str, unit: str) -> list[str]:
+def covers_stub(engagement: dict[str, Any], period: str, months: int | None) -> bool:
+    """Whether a file of `period` whose amounts add up `months` months is of the whole stub."""
+    return months is not None and period == engagement.get("stub") and months == months_between(
+        engagement["stub_start"], engagement["stub_end"]
+    )  # fmt: skip
+
+
+def confirm_unit(
+    run: Run, company: str, ref: str, unit: str, months: int | None = None
+) -> list[str]:
     """Record the user's statement of a payroll file's unit (`ref`: its file name or file_id) in
     one transaction. E803 without an open engagement; E820 for no loaded payroll file named."""
     with company_database(run, company, write=True) as con, transaction(con):
@@ -202,14 +215,18 @@ def confirm_unit(run: Run, company: str, ref: str, unit: str) -> list[str]:
         file_id, name, period, _ = loaded[0]
         con.execute("DELETE FROM payroll_units WHERE file_id = ?", [file_id])
         con.execute(
-            "INSERT INTO payroll_units (file_id, unit, run_id, confirmed_at) VALUES (?, ?, ?, ?)",
-            [file_id, unit, run.run_id, utcnow()],
+            "INSERT INTO payroll_units (file_id, unit, run_id, confirmed_at, months) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [file_id, unit, run.run_id, utcnow(), months],
         )
         m = looks_monthly(con, file_id)
-    lines = [f"payroll file_id {file_id} ({name}, {period}): the user confirmed the unit is {unit}"]
+    said = f"the unit is {unit}"
+    if months is not None:
+        said = f"each amount is the total of {months} months"
+    lines = [f"payroll file_id {file_id} ({name}, {period}): the user confirmed {said}"]
     if unit == "annual" and m.looks:
         lines.append(f"note: the amounts look monthly ({_medians(m)}); recorded as the user said")
-    if unit == "monthly":
+    if unit == "monthly" and not covers_stub(engagement, period, months):
         lines.append(
             "gate G1 fails until an annual snapshot is loaded: fin does not convert the amounts"
         )
@@ -217,14 +234,14 @@ def confirm_unit(run: Run, company: str, ref: str, unit: str) -> list[str]:
         "payroll",
         "; ".join(lines),
         file=f"{company}/{name}",
-        context={"file_id": file_id, "unit": unit, "looks_monthly": m.looks},
+        context={"file_id": file_id, "unit": unit, "months": months, "looks_monthly": m.looks},
     )
     return lines
 
 
 def _files(con: duckdb.DuckDBPyConnection, engagement_id: int) -> list[Any]:
     return con.execute(
-        "SELECT s.file_id, s.file_name, s.period, u.unit FROM source_files s "
+        "SELECT s.file_id, s.file_name, s.period, u.unit, u.months FROM source_files s "
         "LEFT JOIN payroll_units u USING (file_id) WHERE s.kind = 'payroll' AND "
         "s.status = 'loaded' AND s.engagement_id = ? ORDER BY s.file_id",
         [engagement_id],
@@ -235,15 +252,18 @@ def checklist(ctx: Any) -> list[Line]:
     """G1's payroll lines (`ctx`: a `fin.diligence.gates.Context`): one per loaded payroll file;
     none when no payroll file is loaded."""
     lines: list[Line] = []
-    for file_id, name, period, unit in _files(ctx.con, ctx.engagement["engagement_id"]):
+    for file_id, name, period, unit, months in _files(ctx.con, ctx.engagement["engagement_id"]):
         m = looks_monthly(ctx.con, file_id)
         look = f" (the amounts look monthly: {_medians(m)})" if m.looks else ""
         label = f"payroll {name} ({period})"
         if unit == "annual":
             lines.append((True, f"{label}: unit confirmed annual by the user{look}"))
+        elif covers_stub(ctx.engagement, period, months):
+            lines.append((True, f"{label}: total of {months} months confirmed by the user"))
         elif unit == "monthly":
+            what = "monthly" if months is None else f"the total of {months} months"
             lines.append(
-                (False, f"{label}: the user says the amounts are monthly; load an annual snapshot")
+                (False, f"{label}: the user says the amounts are {what}; load an annual snapshot")
             )
         else:
             said = f"{label}: unit not confirmed{look}"
@@ -256,9 +276,10 @@ def inputs(ctx: Any) -> dict[str, Any]:
     in the source files input)."""
     return {
         "payroll units": [
-            list(row)
-            for row in ctx.con.execute(
-                "SELECT u.file_id, u.unit FROM payroll_units u JOIN source_files s USING (file_id) "
+            [file_id, unit, *([months] if months is not None else [])]
+            for file_id, unit, months in ctx.con.execute(
+                "SELECT u.file_id, u.unit, u.months FROM payroll_units u "
+                "JOIN source_files s USING (file_id) "
                 "WHERE s.status = 'loaded' AND s.engagement_id = ? ORDER BY u.file_id",
                 [ctx.engagement["engagement_id"]],
             ).fetchall()

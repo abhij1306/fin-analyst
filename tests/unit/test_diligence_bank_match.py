@@ -416,7 +416,7 @@ def test_bank_vs_tb_compares_the_closing_balance_with_the_books(root: Path) -> N
         )
         con.execute(
             "INSERT INTO trial_balance VALUES (9, 'TB', 5, 'FY25', 'ledger', 'Bank', NULL, "
-            "'Axis Bank', 450000, 0, 'r0')"
+            "'Axis Bank', 450000, 0, 'r0', NULL, NULL)"
         )
         con.execute(
             "INSERT INTO ledger_accounts (ledger, status, account, statement, side, run_id, "

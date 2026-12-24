@@ -32,7 +32,8 @@ from fin.playbook import values
 from fin.reconcile import bank_match, items, reported, run_new, store
 from fin.reconcile.base import Computed, make_line
 from fin.reconcile.items import raise_from_items
-from fin.reconcile.registers import SALES, Doc, _pairs
+from fin.reconcile.postings import Doc, pairs
+from fin.reconcile.registers import SALES
 from fin.reconcile.totals import totals
 from tests.helpers import run, set_rule
 from tests.unit.test_diligence_bank_match import BANK, LV, REG, build
@@ -461,7 +462,7 @@ def test_a_receipt_the_bank_took_back_pays_nothing(root: Path) -> None:
 
 def doc(number: str, party: str, day: date, amount: int) -> Doc:
     found = Doc(number, party, day, number)
-    found.amount = D(amount)
+    found.add(party, day, D(amount), ("f", "s", 1))
     return found
 
 
@@ -470,8 +471,8 @@ def test_a_register_line_is_not_paired_with_a_voucher_months_away() -> None:
     near = [doc("OLD-55", "C1", date(2024, 5, 25), 900000)]
     line = [doc("ZT-18", "C1", date(2024, 4, 20), 900000)]
 
-    assert not any(pair[1] for pair in _pairs(line, far, SALES, 60) if pair[0] is line[0])
-    assert any(pair[1] for pair in _pairs(line, near, SALES, 60) if pair[0] is line[0])
+    assert not any(pair[1] for pair in pairs(line, far, SALES, 60) if pair[0] is line[0])
+    assert any(pair[1] for pair in pairs(line, near, SALES, 60) if pair[0] is line[0])
 
 
 def test_a_proposal_for_a_group_is_one_for_each_ledger_still_to_decide(root: Path) -> None:

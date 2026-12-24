@@ -77,7 +77,7 @@ def load_tb(
             group, parent, ledger = names[i], stored(r.group), None
         else:
             up = rows[r.group].group if r.group is not None else None
-            group, parent = stored(r.group) or r.filed_group, stored(up) or r.filed_parent
+            group, parent = r.filed_group or stored(r.group), r.filed_parent or stored(up)
             group, parent, ledger = group or None, parent or None, names[i]
         out.append(
             [
@@ -92,6 +92,7 @@ def load_tb(
                 r.debit,
                 r.credit,
                 run.run_id,
+                *(r.opening or (None, None)),
             ]
         )
     insert_rows(
@@ -99,18 +100,23 @@ def load_tb(
         "trial_balance",
         out,
         'file_id, sheet, "row", period, row_type, group_name, parent_group, ledger, '
-        "closing_debit, closing_credit, run_id",
+        "closing_debit, closing_credit, run_id, opening_debit, opening_credit",
     )
     same = _same_as(con, file)
     findings = tally.group_sum_findings(rows, names, name, period)
     where = "file_id = ? AND check_name = 'tb_group_sum'"
     record(run, company, con, findings, where, [file_id], file_id)
     ledgers = sum(1 for r in rows if r.row_type == "ledger")
-    groups = {r.filed_group for r in rows if r.filed_group} or range(len(rows) - ledgers)
+    groups = len(rows) - ledgers or len({r.filed_group for r in rows if r.filed_group})
     lines = [
-        f"trial balance {period}: {ledgers} ledgers in {len(groups)} groups, "
+        f"trial balance {period}: {ledgers} ledgers in {groups} groups, "
         f"{len(findings)} findings{same}"
     ]
+    if alone := [r.name for r in rows if r.filed_group == r.name and len(rows) > ledgers]:
+        lines.append(
+            f"groups with a balance and no ledger under them, each one line of its name: "
+            f"{named(alone)}"
+        )
     if findings:
         lines.append(
             f"{len(findings)} groups are not the sum of the ledgers under them (rows kept as "

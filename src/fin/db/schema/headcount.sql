@@ -1,7 +1,8 @@
 CREATE VIEW payroll_snapshots AS
 WITH latest AS (SELECT * FROM engagement ORDER BY engagement_id DESC LIMIT 1),
 files AS (
-    SELECT s.engagement_id, s.file_id, s.file_name, s.period, max(p.snapshot_date) AS snapshot_date, u.unit,
+    SELECT s.engagement_id, s.file_id, s.file_name, s.period, max(p.snapshot_date) AS snapshot_date,
+        payroll_unit(u.unit, u.months) AS unit,
         CASE WHEN s.period = l.stub THEN l.stub_start
             ELSE period_start_of(s.period) END AS period_start
     FROM source_files s

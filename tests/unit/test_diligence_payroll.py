@@ -2,6 +2,7 @@
 and masked employee names and codes; amounts that look monthly are warned about; the unit is
 the user's to confirm; gate G1 waits for it; what cannot load is refused with its code."""
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,7 @@ from fin.diligence import gates, payroll
 from fin.diligence.sources import ingest_source
 from fin.paths import audit_db_path, company_db_path
 from tests.engagement_root import engagement_folder
-from tests.helpers import in_findings, rows
+from tests.helpers import fin, in_findings, rows
 from tests.payroll_fixtures import EMPLOYEE_CODES, EMPLOYEE_NAMES, write_payroll
 
 
@@ -88,7 +89,7 @@ def test_amounts_that_look_monthly_are_warned_about(root: Path, tmp_path: Path) 
         "WARNING: the amounts look monthly (median gross Rs 125,000 and CTC Rs 142,500; "
         "under Rs 150,000: payroll_monthly_below = 150000 (fin's default))"
     )
-    assert "fin payroll confirm-unit acme payroll.xlsx --annual|--monthly" in lines[-1]
+    assert "fin payroll confirm-unit acme payroll.xlsx --annual|--monthly|--months <n>" in lines[-1]
 
 
 def test_unit_is_confirmed_by_the_user_and_gate_g1_waits_for_it(root: Path, tmp_path: Path) -> None:
@@ -176,3 +177,12 @@ def test_a_left_out_row_puts_no_name_or_salary_in_the_findings_or_the_audit_log(
         audited = con.execute("SELECT finding, fin_printed FROM findings").fetchall()
     assert audited == [("row_left_out", None)]
     assert in_findings(root, (*EMPLOYEE_NAMES, *EMPLOYEE_CODES, "1800000")) == []
+
+
+def test_a_one_month_part_year_can_be_confirmed_as_its_total() -> None:
+    stub = {"stub": "APR", "stub_start": date(2025, 4, 1), "stub_end": date(2025, 4, 30)}
+
+    assert payroll.covers_stub(stub, "APR", 1)
+    assert (
+        "--months" not in fin("payroll", "confirm-unit", "acme", "p.xlsx", "--months", "1").output
+    )

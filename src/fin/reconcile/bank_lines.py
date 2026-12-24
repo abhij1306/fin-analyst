@@ -178,8 +178,7 @@ def load(con: duckdb.DuckDBPyConnection, engagement: dict[str, Any]) -> Data:
     register = con.execute(
         "SELECT r.file_id, r.sheet, r.\"row\", r.invoice_date, coalesce(r.currency, 'INR'), "
         "r.amount, r.amount_inr, r.customer, r.invoice_no, "
-        "CASE WHEN coalesce(r.igst, r.cgst, r.sgst, r.cess) IS NOT NULL THEN coalesce(r.igst, 0) "
-        "+ coalesce(r.cgst, 0) + coalesce(r.sgst, 0) + coalesce(r.cess, 0) END "
+        "register_gst(r.gst_total, r.igst, r.cgst, r.sgst, r.cess) "
         "FROM register_lines r JOIN source_files s "
         "USING (file_id) WHERE s.status = 'loaded' AND s.engagement_id = ? AND r.kind = 'sales' "
         'ORDER BY r.file_id, r.sheet, r."row"',

@@ -79,7 +79,8 @@ def test_26as_credits_sit_beside_the_confirmed_tds_ledgers(root: Path) -> None:
 
     tb = source(root, "trial_balance", "FY25", "tb25.xlsx")
     execute(root, "INSERT INTO trial_balance VALUES (?, 'TB', 5, 'FY25', 'ledger', "
-            "'Current Assets', NULL, 'TDS Receivable', 2000, 0, 'r0')", [tb])  # fmt: skip
+            "'Current Assets', NULL, 'TDS Receivable', 2000, 0, 'r0', NULL, NULL)",
+            [tb])  # fmt: skip
     execute(root, "INSERT INTO tax_ledgers (ledger, status, tax_class, run_id, changed_at) VALUES "
             "('TDS Receivable', 'confirmed', 'tds', 'r0', now())")  # fmt: skip
     [both] = load.tds_credits(r, "acme")

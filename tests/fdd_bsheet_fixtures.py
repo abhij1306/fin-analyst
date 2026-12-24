@@ -80,7 +80,7 @@ def seed(con: Any, engagement: bool = True) -> None:
         for row, (ledger, credit) in enumerate(ledgers, start=2):
             con.execute(
                 "INSERT INTO trial_balance VALUES (?, 'TB', ?, ?, 'ledger', 'Provisions', NULL, ?, "
-                "0, ?, 'r0')",
+                "0, ?, 'r0', NULL, NULL)",
                 [fid, row, "FY24" if fid == 2 else "FY25", ledger, credit],
             )
     for recon_id, period in ((101, "FY24"), (102, "FY25")):
@@ -110,4 +110,4 @@ def seed(con: Any, engagement: bool = True) -> None:
             "VALUES (4, 'Payroll', ?, DATE '2025-03-31', ?, ?, ?, ?, ?, ?, 'r0')",
             [row, f"EMP-{code}", code, joined, resigned, gross, ctc],
         )
-    con.execute("INSERT INTO payroll_units VALUES (4, 'annual', 'r0', ?)", [utcnow()])
+    con.execute("INSERT INTO payroll_units VALUES (4, 'annual', 'r0', ?, NULL)", [utcnow()])

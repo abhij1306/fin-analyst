@@ -23,7 +23,7 @@ GATE_INPUTS: dict[str, dict[str, tuple[str, ...]]] = {
         "fact_corrections": ("value", "reason"),
         "source_files": ("kind", "period", "sha256", "status"),
         "ledger_accounts": ("ledger", "account", "status"),
-        "payroll_units": ("unit",),
+        "payroll_units": ("unit", "months"),
         "bank_statements": ("ties", "closing_balance", "line_count"),
         "findings": ("check_name", "status"),
         "rule_values": ("value",),

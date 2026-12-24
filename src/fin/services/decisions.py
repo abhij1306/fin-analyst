@@ -339,13 +339,22 @@ def decide_netdebt_items(
 
 
 def confirm_payroll_unit(
-    root: Path, company: str, file: str, *, unit: str, via: str, actor: str
+    root: Path,
+    company: str,
+    file: str,
+    *,
+    unit: str,
+    months: int | None = None,
+    via: str,
+    actor: str,
 ) -> ActionResult:
     """`fin payroll confirm-unit`: the unit the user says a loaded payroll file (`file`: its name
-    or file_id) is in; `unit` is annual or monthly. E803, E820 as the command."""
+    or file_id) is in; `unit` is annual or monthly, `months` how many months'
+    pay each amount adds up (a part year's file). E803, E820 as the command."""
 
     def body(run: Run) -> list[str]:
-        return payroll.confirm_unit(run, company, file, unit)
+        return payroll.confirm_unit(run, company, file, unit, months)
 
-    args = {"company": company, "file": file, "unit": unit, "via": via, "actor": actor}
+    args = {"company": company, "file": file, "unit": unit, "months": months}
+    args |= {"via": via, "actor": actor}
     return perform(root, "payroll confirm-unit", args, body)

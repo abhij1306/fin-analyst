@@ -46,7 +46,9 @@ REGISTER_REQUIRED = {
     "purchase": {"invoice_no", "invoice_date", "vendor", "amount_inr"},
 }
 OPTIONAL = {
-    "trial_balance": {"balance", "dr_cr", "group", "sub_group"},
+    "trial_balance": {
+        "balance", "dr_cr", "group", "sub_group", "opening_debit", "opening_credit", "opening",
+    },
     "ledger_vouchers": {"particulars", "ledger", "narration", "reference"},
     "payroll": {
         "ctc", "designation", "department", "vertical", "sub_vertical", "joining_date",

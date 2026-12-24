@@ -68,20 +68,21 @@ def reconcile_again(said: str, command: str) -> str:
     return f"{said} (`{command}`)"
 
 
+def _payroll_unit_command(company: str, file: str) -> str:
+    return f"fin payroll confirm-unit {company} {file} --annual|--monthly|--months <n>"
+
+
 def payroll_unit_question(company: str, file: str) -> str:
     said = "unit not confirmed:"
     return (
-        f"{said} ask the user whether gross salary and CTC are annual or monthly, then "
-        f"`fin payroll confirm-unit {company} {file} --annual|--monthly`"
+        f"{said} ask the user whether gross salary and CTC are annual, monthly or the "
+        f"total of the file's months, then `{_payroll_unit_command(company, file)}`"
     )
 
 
 def payroll_unit_line(said: str, company: str, file: str) -> str:
     """G1's line for a payroll file whose unit the user has not stated."""
-    return (
-        f"{said} (`fin payroll confirm-unit {company} {file} --annual|--monthly`, when the user "
-        "says which)"
-    )
+    return f"{said} (`{_payroll_unit_command(company, file)}`, when the user says which)"
 
 
 def files_stay_with_engagement(

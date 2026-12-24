@@ -15,7 +15,7 @@ from fin.audit.errors import ActionInvalid, InvalidMapping
 from fin.db.schema import ensure_database
 from fin.diligence import ledgers
 from fin.paths import audit_db_path
-from fin.view import presses, sync
+from fin.view import presses, sync, tabs
 from fin.view.tabs import build
 from tests.helpers import fin, query
 from tests.tally_fixtures import CUSTOMERS, write_trial_balance
@@ -184,3 +184,17 @@ def test_the_bridge_tab_starts_with_the_adjustments_and_their_view(root: Path) -
     assert "View" in grids[0]["heads"]
     [adjusted] = [g for g in grids if g["title"].startswith("Adjusted P&L")]
     assert adjusted["rows"][-1]["cells"][0] == "EBITDA"
+
+
+def test_a_long_differences_list_is_counted_and_cut_to_the_largest(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert fin("reconcile", "acme", "tb_vs_statements", "--period", "FY25").exit_code == 0
+    [every] = build(root, "acme", ["differences"])["differences"]["grids"]
+    monkeypatch.setattr(tabs, "DIFFERENCES", 1)
+
+    counted, cut = build(root, "acme", ["differences"])["differences"]["grids"]
+
+    assert cut["rows"] == every["rows"][:1]
+    assert cut["note"].startswith(f"showing 1 of {len(every['rows'])}: the largest 1 of each")
+    assert sum(int(r["cells"][4]) for r in counted["rows"]) == len(every["rows"])

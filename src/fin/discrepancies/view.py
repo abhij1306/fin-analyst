@@ -102,7 +102,7 @@ def sources() -> list[tuple[Any, ...]]:
         *(
             (spec.name, level, tier, list(spec.accounts), "register", "books", False, False, None)
             for spec in (SALES, PURCHASE)
-            for level, tier in (("party", PARTY), ("invoice", TRANSACTION))
+            for level, tier in (("party", PARTY), ("invoice", TRANSACTION), ("total", TRANSACTION))
         ),
         *(
             (bank.INVOICES, level, TRANSACTION, [], "bank", "invoices", False, False, None)

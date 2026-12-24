@@ -88,8 +88,11 @@ def test_a_trial_balance_with_group_columns_loads_from_the_draft(
     shown = propose(path)
 
     assert "read as trial_balance with profile tb_24_25 proposed as #1, nothing loaded" in shown
-    assert "name = Ledger; debit = Closing Debit; credit = Closing Credit" in shown
-    assert "not mapped: Opening Debit, Opening Credit, Debit, Credit" in shown
+    assert (
+        "name = Ledger; opening_debit = Opening Debit; opening_credit = Opening Credit; "
+        "debit = Closing Debit; credit = Closing Credit"
+    ) in shown
+    assert "not mapped: Debit, Credit" in shown
     assert "ledgers 2, debit 900.00, credit 900.00" in shown
     assert "checks that do not tie: 0" in shown
     assert len(shown) < 1200

@@ -43,6 +43,8 @@ CREATE TABLE trial_balance (
     closing_debit DECIMAL(20, 2) NOT NULL,
     closing_credit DECIMAL(20, 2) NOT NULL,
     run_id VARCHAR NOT NULL,
+    opening_debit DECIMAL(20, 2),
+    opening_credit DECIMAL(20, 2),
     PRIMARY KEY (file_id, sheet, "row")
 );
 
@@ -180,8 +182,12 @@ CREATE TABLE payroll_units (
     file_id INTEGER PRIMARY KEY,
     unit VARCHAR NOT NULL CHECK (unit IN ('annual', 'monthly')),
     run_id VARCHAR NOT NULL,
-    confirmed_at TIMESTAMP NOT NULL
+    confirmed_at TIMESTAMP NOT NULL,
+    months INTEGER
 );
+
+CREATE MACRO payroll_unit(unit, months) AS
+    CASE WHEN months IS NULL THEN unit ELSE 'total of ' || months || if(months = 1, ' month', ' months') END;
 
 CREATE SEQUENCE ledger_accounts_seq START 1;
 CREATE TABLE ledger_accounts (

@@ -142,7 +142,9 @@ def headline(result: dict[str, Any]) -> str:
     unknown = sum(1 for x in lines if x["kind"] == "not_reconciled")
     parts += [f"{unknown} not compared"] if unknown else []
     parts += [f"{kinds['unmapped']} ledgers unmapped"] if kinds["unmapped"] else []
-    may_be = causes.summary([x for x in lines if x.get("level") == causes.LEVEL])
+    may_be = causes.summary(
+        [x for x in lines if x.get("level") == causes.LEVEL and not x.get("account")]
+    )
     return head + ", ".join(parts) + (f"; {may_be}" if may_be else "")
 
 
