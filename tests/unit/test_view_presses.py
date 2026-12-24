@@ -20,6 +20,7 @@ from fin.view.tabs import build
 from tests.helpers import fin, query
 from tests.tally_fixtures import CUSTOMERS, write_trial_balance
 from tests.unit.recon_fixtures import load, make_template, run
+from tests.unit.test_gate_guard import gate_guard
 
 PRESS = "review-confirm-ledgers"
 
@@ -88,6 +89,17 @@ def test_the_hook_names_the_rows_beside_a_word_that_is_no_press(root: Path) -> N
 
     assert said[:-1] == presses.described(root, "acme", [text])
     assert "'2>' is not a press of the deal page" in said[-1]
+
+
+def test_the_hook_names_the_rows_of_a_press_inside_a_shell(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FIN_DATA_DIR", str(root))
+    command = f"uv run fin view apply acme {press_of(ledger_rows(root))}"
+
+    hook = gate_guard()
+    assert "Tally ledgers" in hook.pressed(command)
+    assert hook.pressed(f"bash -c '{command}'") == hook.pressed(command)
 
 
 def test_the_hook_names_each_row_of_a_press_or_says_it_changed(root: Path) -> None:

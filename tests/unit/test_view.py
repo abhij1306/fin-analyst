@@ -4,14 +4,16 @@ runs."""
 
 import json
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from fin.audit.errors import ActionInvalid, DependencyMissing
+from fin.audit.logger import Run
 from fin.cli import app
-from fin.view import actions, sync
+from fin.view import actions, sync, tabs
 from fin.view.tabs import TABS, checklist_lines, line
 
 runner = CliRunner()
@@ -34,6 +36,25 @@ def test_sync_writes_the_page_and_its_data_with_the_time(kestrel: Path) -> None:
     assert [tab["name"] for tab in deal["tabs"]] == list(TABS)
     assert deal["as_of"] == made["as_of"]
     assert made["url"] is None
+
+
+def test_a_finding_on_a_figure_per_share_is_in_rupees_and_names_its_scope(
+    kestrel: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    found = {
+        "finding_id": 1, "status": "open", "period": "FY25", "label": "eps_basic",
+        "finding": "differ", "check_name": "verify_reading", "statement": "profit_and_loss",
+        "message": "FY25 consolidated: eps_basic differs", "file_name": "a.pdf",
+        "fin_printed": None, "other_printed": None, "fin_value": Decimal("12.50"),
+        "other_value": Decimal("12.75"), "difference": Decimal("0.25"), "fin_source": "p. 3",
+        "other_file": None, "other_source": None,
+    }  # fmt: skip
+    monkeypatch.setattr(tabs, "list_findings", lambda *_: [found])
+
+    [shown] = tabs._findings(Run("view", {}, kestrel), "kestrel")["rows"]
+
+    assert shown["cells"][5:8] == ["12.50", "12.75", "0.25"]
+    assert "consolidated" in str(shown["detail"])
 
 
 def test_the_page_loads_nothing_from_another_address() -> None:

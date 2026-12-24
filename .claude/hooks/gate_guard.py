@@ -139,7 +139,9 @@ def pressed(command: str) -> str:
     """What the presses of a `fin view apply` say, a line each; "" for any other command."""
     out: list[str] = []
     for words in segments(command):
-        if "view" in words and "apply" in words[words.index("view") :]:
+        if any(program(word) in SHELLS for word in words):
+            out += [said for word in words if " " in word.strip() and (said := pressed(word))]
+        elif "view" in words and "apply" in words[words.index("view") :]:
             company, *presses = words[words.index("apply") + 1 :] or [""]
             try:
                 out += described(data_dir(), company, presses)

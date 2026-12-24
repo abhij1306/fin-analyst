@@ -75,10 +75,12 @@ tr.detail > td { white-space: normal; background: var(--panel); padding: 6px 8px
 details { margin-top: 6px; color: var(--muted); }
 summary { font: var(--small); cursor: pointer; width: max-content; }
 details .lines { margin-top: 4px; }
-/* From a laptop up the page does not scroll sideways, so the tabs, a part's actions and its heads stay in view. */
 @media (min-width: 1000px) {
-  .bar { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 36px; }
-  .head { position: sticky; top: 35px; z-index: 2; background: var(--bg); }
+  .bar, .head { position: sticky; flex-wrap: nowrap; box-sizing: border-box; height: 36px; white-space: nowrap; }
+  .bar { top: 0; z-index: 3; }
+  .head { top: 35px; z-index: 2; background: var(--bg); }
+  .tabs { flex-wrap: nowrap; }
+  .bar h1, .head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .scroll { overflow: visible; }
   th { position: sticky; top: 71px; z-index: 1; box-shadow: inset 0 -1px var(--line); }
 }
@@ -96,7 +98,7 @@ details .lines { margin-top: 4px; }
 <script>
 const STATES = new Set(["open", "proposed", "draft", "failed", "held", "pending"]);
 const MARKS = { open: "\u25CF", ok: "\u2713" };
-const LIMIT = 500, FILTER_FROM = 15, LONG = 64;
+const PRESS = 5000, LIMIT = 500, FILTER_FROM = 15, LONG = 64;
 const state = { tabs: [], open: null, presses: [], db: null, shown: new Set(), grids: {} };
 
 function el(tag, attrs = {}, ...kids) {
@@ -127,7 +129,6 @@ function openTab(name) {
   document.getElementById("panel").replaceChildren(...tab.grids.map((grid, at) => drawGrid(name + ":" + at, grid)));
 }
 
-/* A press names its rows as ids (runs as 4-9) and the sum of their hashes (fin.view.presses). */
 function ranges(ids) {
   const runs = [];
   for (const n of ids.map(Number).sort((a, b) => a - b)) {
@@ -172,20 +173,21 @@ function drawGrid(key, grid) {
   }
   const body = el("tbody"), more = el("button", { class: "go more", onclick: () => { own.all = true; fill(); } });
   const every = choosable ? el("input", { type: "checkbox", "aria-label": "Choose every row shown", onchange: () => {
-    for (const r of matching().filter(free)) every.checked ? own.picked.add(r.id) : own.picked.delete(r.id);
+    for (const r of onPage().filter(free)) every.checked ? own.picked.add(r.id) : own.picked.delete(r.id);
     fill();
   } }) : null;
   const free = (r) => r.id && !pressed(grid, r.id);
   const matching = () => grid.rows.filter((r) => (!own.by || r.cells[grid.by] === own.by) &&
     (!own.text || r.cells.some((c) => c.toLowerCase().includes(own.text))));
+  const onPage = () => own.all ? matching() : matching().slice(0, LIMIT);
   const actions = choosable ? drawActions(grid, own) : null;
   const ticked = () => {
-    const can = matching().filter(free), n = can.filter((r) => own.picked.has(r.id)).length;
+    const can = onPage().filter(free), n = can.filter((r) => own.picked.has(r.id)).length;
     if (every) { every.checked = n > 0 && n === can.length; every.indeterminate = n > 0 && n < can.length; }
     actions?.update();
   };
   const fill = () => {
-    const rows = matching(), shown = own.all ? rows : rows.slice(0, LIMIT);
+    const rows = matching(), shown = onPage();
     count.textContent = (rows.length === grid.rows.length ? "" : rows.length + " of ") + plural(grid.rows.length, "row");
     body.replaceChildren(...shown.flatMap((row) => drawRow(key, grid, row, { own, choosable, opens, fills, free, ticked })));
     more.hidden = shown.length === rows.length;
@@ -278,8 +280,10 @@ function drawActions(grid, own) {
       const why = a.reason ? own.reason.trim() : "";
       if (a.reason && !why) { reason.focus(); return; }
       const rows = grid.rows.filter((r) => own.picked.has(r.id));
+      const said = own.reason;
       own.picked.clear(); own.reason = ""; update();
-      await press(a, rows, why, grid);
+      const left = await press(a, rows, why, grid);
+      if (left.length) { left.forEach((r) => own.picked.add(r.id)); own.reason = said; update(); }
     },
   }, a.label));
   const update = () => buttons.forEach((b, i) => {
@@ -290,14 +294,23 @@ function drawActions(grid, own) {
 }
 
 async function press(action, rows, reason, grid) {
+  for (let at = 0; at < rows.length; at += PRESS) {
+    if (!(await pressOnce(action, rows.slice(at, at + PRESS), reason, grid))) return rows.slice(at);
+  }
+  return [];
+}
+
+async function pressOnce(action, rows, reason, grid) {
   const ids = rows.map((r) => r.id), item = /^\d/.test(ids[0]) ? ranges(ids) : ids[0], hash = hashOf(rows);
   try {
     await state.db.collection("presses").add({
       press: action.name + ":" + item + "@" + hash + (reason ? ":" + reason : ""), at: new Date().toISOString(),
       action: action.name, label: action.label, item, hash, where: grid.title,
     });
+    return true;
   } catch (error) {
     showWaiting("Not saved: " + (error.message || error.code) + ". You can still tell Claude in chat.");
+    return false;
   }
 }
 

@@ -479,8 +479,8 @@ def test_a_proposal_for_a_group_is_one_for_each_ledger_still_to_decide(root: Pat
         write(
             root,
             "INSERT INTO ledger_accounts (ledger, group_name, status, run_id, changed_at) "
-            "VALUES (?, 'Sundry Debtors', 'pending', 'r0', now())",
-            [name],
+            "VALUES (?, 'Sundry Debtors', ?, 'r0', now())",
+            [name, "rejected" if name == "Lotus" else "pending"],
         )
     said = {"confidence": 0.9, "reason": "its group"}
     proposals = [
@@ -494,5 +494,7 @@ def test_a_proposal_for_a_group_is_one_for_each_ledger_still_to_decide(root: Pat
     }
     assert found["Orchid"] == found["Lotus"] == ("proposed", "trade_receivables")
     assert found["Banyan"] == ("proposed", "trade_payables")
-    with pytest.raises(InvalidMapping, match="no ledger waiting"):
+    with pytest.raises(
+        InvalidMapping, match="no ledger of the group 'Nowhere' waits for an account"
+    ):
         ledgers.propose(run(root), "acme", [{"group": "Nowhere", "account": "cash", **said}])

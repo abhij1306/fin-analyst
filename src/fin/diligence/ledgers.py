@@ -131,11 +131,11 @@ def _checker(accounts: dict[str, Account]) -> mapping_table.Check:
 
 def _by_ledger(run: Run, company: str, proposals: list[Any]) -> list[Any]:
     """The proposals with each one for a Tally group ({group, account, ...}) as one per ledger of
-    that group that is waiting and not proposed by name. E304 for a group with none waiting."""
+    that group that is neither confirmed nor proposed by name. E304 for a group with none."""
     groups = [p for p in proposals if isinstance(p, dict) and "group" in p]
     if not groups:
         return proposals
-    waiting = list_ledgers(run, company, True)
+    waiting = [r for r in list_ledgers(run, company) if r["status"] != "confirmed"]
     out = [p for p in proposals if not (isinstance(p, dict) and "group" in p)]
     named = {p.get("ledger") for p in out if isinstance(p, dict)}
     for proposal in groups:

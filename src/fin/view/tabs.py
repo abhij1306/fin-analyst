@@ -22,7 +22,7 @@ from fin.diligence import adjusted, adjustments, bridge, engagement, gates, quer
 from fin.diligence.bank_mask import account_masker, mask_tree
 from fin.diligence.engagement import MISSING
 from fin.discrepancies.rows import amount, discrepancy_rows, query_text, tree
-from fin.display import display_settings, number, shown
+from fin.display import PER_SHARE, display_settings, number, shown
 from fin.findings import format_line, list_findings
 from fin.map.dictionary import load_accounts
 from fin.map.review import open_items, read_pending
@@ -147,20 +147,23 @@ DIFFERS = {
 }
 
 
-def _amount(value: Decimal | None, display: Any) -> str:
-    return "" if value is None else _money(value, display)
+def _amount(value: Decimal | None, display: Any, per_share: bool) -> str:
+    return "" if value is None else number(shown(value, display, per_share), display, per_share)
 
 
 def _findings(run: Run, company: str) -> Grid:
     display = display_settings(run.root, company)
     labels = _labels(run)
+    per_share = {n for n, a in load_accounts(run.root).items() if a.unit == PER_SHARE}
     rows = []
     for f in list_findings(run, company):
         filed, other = f["fin_printed"], f["other_printed"]
+        share = f["label"] in per_share
         if f["other_value"] is not None or other is None:
-            filed, other = _amount(f["fin_value"], display), _amount(f["other_value"], display)
+            filed = _amount(f["fin_value"], display, share)
+            other = _amount(f["other_value"], display, share)
         what = labels.get(f["label"], f["label"]) or (f["statement"] or "").replace("_", " ")
-        gap = _amount(f["difference"], display)
+        gap = _amount(f["difference"], display, share)
         about = (
             str(f["finding"])
             if f["finding"] != "differ"
@@ -174,7 +177,7 @@ def _findings(run: Run, company: str) -> Grid:
                 ],
                 f["finding_id"] if f["status"] == "open" else None,
                 detail=[
-                    *([] if f["finding"] == "differ" else [line(f["message"])]),
+                    line(f["message"]),
                     line(f"{f['file_name']}: {f['fin_source'] or ''}", aside="Filed"),
                     *([line(f"{f['other_file'] or ''}: {f['other_source'] or ''}", aside="Other")]
                       if f["other_file"] or f["other_source"] else []),
