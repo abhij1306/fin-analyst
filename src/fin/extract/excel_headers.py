@@ -15,6 +15,7 @@ from fin.extract.excel_periods import (
     header_value,
     is_dated,
     parse_period,
+    period_text,
     span_named,
     text_of,
     year_named,
@@ -106,6 +107,21 @@ def is_figure(value: Any) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def label_of(row: tuple[Any, ...], first_value_column: int) -> str:
+    """A row's label: the first text cell left of the value columns that is more than numbering
+    ("(a)", "I."), else the first text cell, or ''."""
+    texts = [
+        c.value.strip()
+        for c in row[: first_value_column - 1]
+        if isinstance(c.value, str) and c.value.strip()
+    ]
+    return next((t for t in texts if not _is_numbering(t)), texts[0] if texts else "")
+
+
+def _is_numbering(text: str) -> bool:
+    return normalize_label(f"{text} x") == "x" or not re.search(r"[^\W\d_]{2}", text)
+
+
 def no_saved_value(cell: Any, formulas: Worksheet) -> bool:
     """Whether a cell is a formula with no saved value."""
     if cell.value is not None:
@@ -172,7 +188,10 @@ def tables(sheet: Worksheet, formulas: Worksheet, cal: Calendar) -> tuple[list[T
         elif len(found) > tables_before:
             face = _Face(found[-1].statement)
         if found:
-            face.add(" ".join(_texts([row])[:1]), [c.value for c in cells if is_figure(c.value)])
+            face.add(
+                label_of(row, min(found[-1].periods, default=len(row))),
+                [c.value for c in cells if is_figure(c.value)],
+            )
     if not found:
         _add_table(found, sheet.title, rows, lines)
     if found:
@@ -353,6 +372,7 @@ def _length_named(text: str) -> int | None:
     """The period length a heading names: a period cell ("Quarter ended 31.12.2025"), a span
     ("Apr-Sep 2025") or a cell that only names a length ("Six months ended"). Titles are not
     headings."""
+    text = period_text(text)
     span = span_named(text)
     if span is not None:
         return span[1]

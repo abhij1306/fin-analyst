@@ -70,6 +70,7 @@ from fin.extract.excel_headers import (
     figures_above,
     has_figures,
     is_figure,
+    label_of,
     no_saved_value,
     statement_in,
     tables,
@@ -287,21 +288,6 @@ def parse_number(value: Any, where: str) -> tuple[str, Decimal]:
     return text, number
 
 
-def _label_of(row: tuple[Any, ...], first_value_column: int) -> str:
-    """A row's label: the first text cell left of the value columns that is more than numbering
-    ("(a)", "I."), else the first text cell, or ''."""
-    texts = [
-        c.value.strip()
-        for c in row[: first_value_column - 1]
-        if isinstance(c.value, str) and c.value.strip()
-    ]
-    return next((t for t in texts if not _is_numbering(t)), texts[0] if texts else "")
-
-
-def _is_numbering(text: str) -> bool:
-    return normalize_label(f"{text} x") == "x" or not re.search(r"[^\W\d_]{2}", text)
-
-
 def _sheet_values(reader: _Reader, sheet: Worksheet, formulas: Worksheet) -> list[list[ExcelValue]]:
     """The values of each table of one sheet. A sheet with none is held when the text above its
     figures names a statement (E202: no period header), and left out otherwise."""
@@ -409,14 +395,16 @@ class _Body:
         section = ""
         figured = [n for n, row in enumerate(lines) if any(map(self._holds_figure, row))]
         first, last = (figured[0], figured[-1]) if figured else (0, len(lines))
-        for n, row in enumerate(lines):
-            text = " ".join(str(c.value) for c in row if isinstance(c.value, str)).lower()
+        texts = [
+            " ".join(str(c.value) for c in row if isinstance(c.value, str)).lower() for row in lines
+        ]
+        for n, (row, text) in enumerate(zip(lines, texts, strict=True)):
             if (n > last and _SIGNED.search(text)) or (
                 n not in figured and _SIGNED_OFF.search(text)
             ):
-                self.reader.titles.append((self.sheet.title, text))
+                self.reader.titles.extend((self.sheet.title, t) for t in texts[n:] if t)
                 break
-            label = _label_of(row, min(self.columns))
+            label = label_of(row, min(self.columns))
             filled = self._filled(row)
             if not filled:
                 section = label or section

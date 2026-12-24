@@ -158,12 +158,12 @@ def test_metrics_say_which_lines_a_restatement_moved_and_growth_is_not_like_for_
 
     found = notes(root, "FY24")
     assert found["ebitda"] == (
-        "as restated in fs3.xlsx (finding 2): ₹60,000,000 as first filed; "
+        "as restated in fs3.xlsx (finding 2): ₹60,000,000 in fs2.xlsx; "
         "employee expense ₹40,000,000 to no line, revenue ₹100,000,000 to ₹80,000,000"
     )
     assert found["revenue_growth"] == (
         "not like for like: FY24 is restated (revenue ₹100,000,000 to ₹80,000,000, finding 2), "
-        "FY23 is as first filed"
+        "FY23 is from an earlier filing"
     )
     assert "revenue_growth" not in notes(root, "FY25")
 
@@ -171,6 +171,16 @@ def test_metrics_say_which_lines_a_restatement_moved_and_growth_is_not_like_for_
         Run("sources", {}, root), "acme", ("revenue", "FY24", "standalone"), 2, "x", actor="user"
     )
     assert notes(root, "FY24").keys().isdisjoint({"ebitda", "revenue_growth"})
+
+
+def test_a_restatement_of_totals_alone_has_its_ebitda_note(root: Path) -> None:
+    load(root, 1, "2024-03-31", None, {"FY24": ORIGINAL})
+    load(root, 2, "2025-03-31", None, {"FY24": {**ORIGINAL, (PL, "pbt"): 500, (PL, "pat"): 500}})
+    with connect(company_db_path(root, "acme"), write=True) as con:
+        con.execute("UPDATE documents SET status = 'loaded'")
+    assert notes(root, "FY24")["ebitda"].endswith(
+        "in fs1.xlsx; pat ₹56,000,000 to ₹50,000,000, pbt ₹56,000,000 to ₹50,000,000"
+    )
 
 
 def test_the_lines_only_the_other_document_has_are_named(root: Path) -> None:

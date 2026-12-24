@@ -314,10 +314,11 @@ def _costs_over_total(
     above = tuple(line for line in lines if line[0] not in BELOW_EXPENDITURE[0])
     if total is None or _total(above) + unmapped_negative <= total:
         return None
-    what = "total_expenses vs its mapped lines, which exceed it before the unmapped ones"
+    what = "total_expenses vs its mapped lines other than finance cost and depreciation, "
+    what += "less the negative unmapped ones, which exceed it before the other unmapped ones"
     result = _compare(
-        "subtotal", key, _total(lines), total, tolerances, what, ("total_expenses",), lines,
-        printed_unit,
+        "subtotal", key, _total(above) + unmapped_negative, total, tolerances, what,
+        ("total_expenses",), above, printed_unit,
     )  # fmt: skip
     return None if result.passed else result
 

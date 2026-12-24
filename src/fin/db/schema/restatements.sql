@@ -31,7 +31,8 @@ CREATE MACRO moved(account, was, v) AS
     replace(account, '_', ' ') || ' ' || coalesce(in_rupees(was), 'no line') || ' to ' || coalesce(in_rupees(v), 'no line');
 
 CREATE VIEW restated AS
-SELECT u.statement, u.period, u.scope, u.doc_id, d.file_name, o.doc_id AS first_doc_id, f.finding_id
+SELECT u.statement, u.period, u.scope, u.doc_id, d.file_name, o.doc_id AS first_doc_id,
+    o.file_name AS first_file_name, f.finding_id
 FROM statement_documents u
 JOIN documents d ON d.doc_id = u.doc_id
 JOIN findings f
@@ -66,12 +67,16 @@ moved AS (
     SELECT period, scope,
         string_agg(moved(account, first_value, value), ', '
             ORDER BY abs(coalesce(value, 0) - coalesce(first_value, 0)) DESC, account) AS what
-    FROM lines
-    WHERE statement = 'profit_and_loss' AND account NOT IN ('total_income', 'total_expenses', 'pbt', 'pat', 'total_comprehensive_income')
+    FROM (
+        SELECT *, account IN ('total_income', 'total_expenses', 'pbt', 'pat', 'total_comprehensive_income') AS is_total
+        FROM lines
+        WHERE statement = 'profit_and_loss'
+        QUALIFY NOT is_total OR bool_and(is_total) OVER (PARTITION BY period, scope)
+    )
     GROUP BY period, scope
 ),
 earned AS (
-    SELECT r.period, r.scope, r.doc_id, r.file_name, r.finding_id, x.doc_id = r.doc_id AS restated,
+    SELECT r.period, r.scope, r.doc_id, r.file_name, r.first_file_name, r.finding_id, x.doc_id = r.doc_id AS restated,
         CASE
             WHEN coalesce(bool_or(x.account IN ('exceptional_items', 'extraordinary_items') AND x.value <> 0), false)
                 THEN max(x.value) FILTER (WHERE x.account = 'profit_before_exceptional_items')
@@ -84,12 +89,12 @@ earned AS (
     WHERE r.statement = 'profit_and_loss' AND x.statement = r.statement
     GROUP BY ALL
 )
-SELECT statement, period, scope, account AS figure, doc_id, file_name, finding_id, first_value, value,
+SELECT statement, period, scope, account AS figure, doc_id, file_name, first_file_name, finding_id, first_value, value,
     moved(account, first_value, value) AS what
 FROM lines
 WHERE account IN ('revenue', 'pat', 'total_assets', 'total_equity') AND NOT chosen_elsewhere
 UNION ALL
-SELECT 'profit_and_loss', n.period, n.scope, 'ebitda', n.doc_id, n.file_name, n.finding_id, f.ebitda, n.ebitda, m.what
+SELECT 'profit_and_loss', n.period, n.scope, 'ebitda', n.doc_id, n.file_name, n.first_file_name, n.finding_id, f.ebitda, n.ebitda, m.what
 FROM earned n
 JOIN earned f ON f.period = n.period AND f.scope = n.scope AND NOT f.restated
 JOIN moved m ON m.period = n.period AND m.scope = n.scope
@@ -108,27 +113,25 @@ spans(metric, figure, years) AS (
 ),
 used AS (SELECT statement, period, scope, doc_id FROM statement_documents WHERE place = 1),
 changed AS (
-    SELECT f.*, y.period_end FROM figures f JOIN fiscal_periods y ON y.period = f.period
-    WHERE NOT EXISTS (
-        SELECT 1 FROM used b
-        WHERE b.statement = f.statement AND b.period = prior_period(f.period) AND b.scope = f.scope
-            AND b.doc_id = f.doc_id
-    )
+    SELECT f.*, y.period_end FROM figures f JOIN fiscal_periods y ON y.period = f.period AND y.kind = 'year'
 )
 SELECT period, scope, 'ebitda' AS metric,
     'as restated in ' || file_name || ' (finding ' || finding_id || '): ' || in_rupees(first_value)
-        || ' as first filed; ' || what AS note
+        || ' in ' || first_file_name || '; ' || what AS note
 FROM figures
 WHERE figure = 'ebitda'
 UNION ALL
 SELECT p.period, c.scope, s.metric,
     'not like for like: ' || string_agg(c.period || ' is restated (' || what || ', finding ' || c.finding_id || ')',
-        ', ' ORDER BY c.period_end) || ', ' || b.period || ' is as first filed' AS note
+        ', ' ORDER BY c.period_end) || ', ' || b.period || ' is from an earlier filing' AS note
 FROM changed c
 JOIN spans s ON s.figure = c.figure
 JOIN fiscal_periods p ON p.kind = 'year' AND p.period_end >= c.period_end
 JOIN fiscal_periods b
     ON b.period = CASE s.years WHEN 1 THEN prior_period(p.period) ELSE fy_back(p.period, s.years) END
     AND b.period_end < c.period_end
-WHERE c.period IN (SELECT period FROM fiscal_periods WHERE kind = 'year')
+WHERE NOT EXISTS (
+    SELECT 1 FROM used u
+    WHERE u.statement = c.statement AND u.period = b.period AND u.scope = c.scope AND u.doc_id = c.doc_id
+)
 GROUP BY p.period, c.scope, s.metric, b.period;

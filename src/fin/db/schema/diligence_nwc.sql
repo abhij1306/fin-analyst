@@ -23,10 +23,18 @@ WHERE s.kind = 'trial_balance' AND s.status = 'loaded'
     AND s.engagement_id = (SELECT max(engagement_id) FROM engagement);
 
 CREATE VIEW nwc_absent AS
+WITH parts AS (
+    SELECT 'inventories' AS parent, unnest(['raw_materials', 'work_in_progress', 'finished_goods', 'stock_in_trade',
+        'stores_and_spares', 'loose_tools', 'other_inventories']) AS account
+    UNION ALL
+    SELECT parent, account FROM review_accounts
+)
 SELECT b.period, list(DISTINCT n.component) AS components
 FROM current_facts b, nwc_accounts n
 WHERE b.account = 'total_assets' AND b.scope = 'standalone' AND n.component NOT IN (
-    SELECT x.component FROM current_facts f JOIN nwc_accounts x ON x.account = f.account
+    SELECT x.component FROM current_facts f
+    LEFT JOIN parts p ON p.account = f.account
+    JOIN nwc_accounts x ON x.account IN (f.account, p.parent)
     WHERE f.period = b.period AND f.scope = b.scope AND f.value <> 0
 )
 AND NOT EXISTS (

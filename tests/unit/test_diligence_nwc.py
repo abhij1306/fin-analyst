@@ -2,6 +2,8 @@
 tests/qoe_fixtures.py: year-end and stub figures from the trial balances, monthly figures from the
 Ledger Vouchers on the previous trial balance's closing, only for ledgers that tie."""
 
+import csv
+import re
 import shutil
 from decimal import Decimal
 from pathlib import Path
@@ -9,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from fin.config import Display
+from fin.db import schema
 from fin.db.conn import connect
 from fin.paths import company_db_path
 from fin.report.document import substitute
@@ -194,3 +197,31 @@ def test_a_balance_sheet_with_unmapped_lines_does_not_say_a_component_is_absent(
     )
     assert net is None
     assert "inventories" in missing
+
+
+def test_stock_printed_by_its_kinds_only_is_not_absent(root: Path, tmp_path: Path) -> None:
+    copy = Path(shutil.copytree(root, tmp_path / "data"))
+    absent = "SELECT list_contains(components, 'inventories') FROM nwc_absent WHERE period = 'FY25'"
+    assert rows(copy, absent) == [(True,)]
+    with connect(company_db_path(copy, "acme"), write=True) as con:
+        con.execute(
+            "INSERT INTO raw_values (raw_id, doc_id, sheet, cell, statement, section, raw_label, "
+            "raw_value_text, raw_unit, rupees_per_unit, run_id) VALUES (900, 2, 'BS', 'C90', "
+            "'balance_sheet', '', 'Raw materials', '', '', 1, 'r0')"
+        )
+        con.execute(
+            "INSERT INTO facts (raw_id, doc_id, account, fiscal_year, period_end, scope, value, "
+            "confirmed, run_id, period, period_months) VALUES (900, 2, 'raw_materials', 'FY25', "
+            "'2025-03-31', 'standalone', 50000, true, 'r0', 'FY25', 12)"
+        )
+    assert rows(copy, absent) == [(False,)]
+
+
+def test_the_kinds_of_stock_are_the_dictionarys() -> None:
+    folder = Path(__file__).parents[2] / "templates" / "dictionary"
+    with (folder / "schedule_iii.csv").open(encoding="utf-8") as handle:
+        kinds = [r["account"] for r in csv.DictReader(handle) if r["parent"] == "inventories"]
+    view = (Path(schema.__file__).parent / "schema" / "diligence_nwc.sql").read_text(
+        encoding="utf-8"
+    )
+    assert kinds == re.findall(r"'(\w+)'", view.split("unnest([")[1].split("]")[0])

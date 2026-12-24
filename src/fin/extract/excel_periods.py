@@ -115,15 +115,22 @@ def _date_in(value: Any, cal: Calendar = APRIL_TO_MARCH) -> date | None:
         return value.date()
     if isinstance(value, date):
         return value
-    text = _RESTATED.sub("", text_of(value))
-    money = _MONEY.search(text)
-    if money and _MONEY_WORDS.issuperset(re.findall(r"[a-z0-9]+", text[money.start() :])):
-        text = text_of(text[: money.start()])
+    text = period_text(value)
     span = span_named(text, cal)
     if span is not None:
         return span[0]
     named = year_named(text, cal)
     return named if named is not None else _day_in(_PREFIX.sub("", text, count=1))
+
+
+def period_text(value: Any) -> str:
+    """A header cell's text without "restated" and without the unit after it ("H2 FY26 (Rs in
+    Lakhs)" is "h2 fy26")."""
+    text = _RESTATED.sub("", text_of(value))
+    money = _MONEY.search(text)
+    if money and _MONEY_WORDS.issuperset(re.findall(r"[a-z0-9]+", text[money.start() :])):
+        return text_of(text[: money.start()])
+    return text
 
 
 def _day_in(text: str) -> date | None:

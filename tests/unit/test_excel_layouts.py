@@ -271,6 +271,21 @@ def test_a_signature_block_is_not_read(tmp_path: Path) -> None:
     assert found.held == []
 
 
+def test_every_line_of_the_sign_off_is_kept_for_the_basis(tmp_path: Path) -> None:
+    rows = [
+        UNIT, ["Particulars", "31.03.2025"], ["Cash", 5], ["For and on behalf of the Board"],
+        ["Partner"], ["UDIN: 25000000FICTION001"],
+    ]  # fmt: skip
+    found = read(tmp_path, {"Balance Sheet": rows})
+    assert found.titles[-1] == ("Balance Sheet", "udin: 25000000fiction001")
+
+
+def test_a_half_year_heading_with_its_unit_is_a_half_year(tmp_path: Path) -> None:
+    rows = [["Statement of Profit and Loss"], ["Particulars", "H2 FY26 (Rs in Lakhs)"]]
+    found = read(tmp_path, {"PL": [*rows, *(r[:2] for r in PNL)]})
+    assert {v.period for v in found.values} == {"FY26-H2"}
+
+
 def test_an_unlabelled_total_is_left_out_and_any_other_unlabelled_row_is_named(
     tmp_path: Path,
 ) -> None:
@@ -413,6 +428,17 @@ def test_the_notes_under_a_statement_on_its_sheet_are_not_lines_of_it(
     assert [label for _, label in cells(found)][-2:] == ["Basic", "Basic"]
     assert found.skipped_sheets == ["FS from row 13"]
     assert found.held == []
+
+
+def test_notes_under_a_statement_with_a_serial_number_column_are_not_lines_of_it(
+    tmp_path: Path,
+) -> None:
+    head = [["Statement of Profit and Loss"], UNIT, ["S.No.", "Particulars", "2024-25"]]
+    lines = [[f"{n}.", *row[:2]] for n, row in enumerate(PNL, start=1)]
+    notes = [["21.", "Employee benefits expense"], ["", "Salaries & Wages", 550.0]]
+    found = read(tmp_path, {"FS": [*head, *lines, *notes]})
+    assert cells(found)[-1][1] == "Profit for the year"
+    assert found.skipped_sheets == ["FS from row 11"]
 
 
 def test_equal_asset_subtotals_do_not_end_a_balance_sheet(tmp_path: Path) -> None:

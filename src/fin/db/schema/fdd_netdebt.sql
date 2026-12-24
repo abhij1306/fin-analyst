@@ -162,9 +162,9 @@ WITH beside AS (
 )
 SELECT period, scope,
     '`fin netdebt show` (trial balance ledgers by class) gives ' || in_rupees(net_debt) || ': ' || concat_ws(', ',
-        CASE WHEN abs(cash - metric_cash) > tolerance
+        CASE WHEN cash <> metric_cash
             THEN 'cash ' || in_rupees(cash) || ' against ' || in_rupees(metric_cash) || ' here' END,
-        CASE WHEN abs(debt - metric_debt) > tolerance
+        CASE WHEN debt <> metric_debt
             THEN 'debt ' || in_rupees(debt) || ' against ' || in_rupees(metric_debt) || ' here' END,
         CASE WHEN debt_like <> 0 THEN 'debt-like items ' || in_rupees(debt_like) || ' added' END) AS metric_note,
     'the metric net_debt (balance sheet borrowings less cash, no debt-like items) is ' || in_rupees(metric)

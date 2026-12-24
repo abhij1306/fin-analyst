@@ -196,7 +196,7 @@ def map_accounts(
         groups: dict[tuple[str, str], list[str]] = {}
         for account, st, parent, sign, _, _, source in review.list_accounts(run.root, statement):
             mark = " [added]" if source == "review" else ""
-            into = "+" if sign == "1" else "-" if parent else ""
+            into = ("+" if sign == "1" else "-") if parent else ""
             groups.setdefault((st, parent), []).append(f"{into}{account}{mark}")
         for (st, parent), names in sorted(groups.items()):
             typer.echo(f"{st} {parent or '(top lines)'}: {', '.join(names)}")
