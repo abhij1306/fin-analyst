@@ -201,6 +201,6 @@ def movement_findings(
             f"finding: {len(differ)} items whose closing quantity is not opening + inwards - "
             f"outwards (findings, not failures): `fin findings list {company}`"
         )
-    if (blank := sum(r["difference"] is None for r in found)) and blank < len(found):
+    if blank := sum(r["difference"] is None for r in found):
         lines.append(f"{blank} items have a blank quantity: their movement is not tied")
     return lines

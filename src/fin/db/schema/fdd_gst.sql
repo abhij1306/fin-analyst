@@ -33,7 +33,7 @@ CREATE TABLE gstr2b_lines (
     igst DECIMAL(20, 2) NOT NULL,
     cgst DECIMAL(20, 2) NOT NULL,
     sgst DECIMAL(20, 2) NOT NULL,
-    cess DECIMAL(20, 2) NOT NULL,
+    cess DECIMAL(20, 2),
     return_period VARCHAR,
     filing_date DATE,
     itc_available VARCHAR,

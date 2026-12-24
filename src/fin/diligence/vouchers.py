@@ -27,7 +27,7 @@ Vouchers = dict[tuple[object, ...], list[Entry]]
 
 
 def is_flat(table: Table) -> bool:
-    return "ledger" in table.profile.columns.values()
+    return "ledger" in table.fields
 
 
 def is_day_book(table: Table) -> bool:
@@ -96,6 +96,8 @@ def _day_book(table: Table, file_name: str) -> Vouchers:
         if when is None and not moves:
             voucher[:] = [replace(e, narration=e.narration or said) for e in voucher]
             continue
+        if when is None and text_of(r.cells.get("date")):
+            voucher = []
         if when is None and not voucher:
             undated_amount(r, profile, where)
             continue

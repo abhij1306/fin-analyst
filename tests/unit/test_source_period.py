@@ -93,8 +93,15 @@ def test_as_on_is_said_to_be_unused_when_the_file_gives_its_period(tmp_path: Pat
     assert not any("--as-on" in line for line in same.said)
 
 
+@pytest.mark.parametrize(
+    "first",
+    [
+        ["02-Apr-2024", None, "Receipt", "2", 50, None],
+        ["2nd of April", "Cash", "Receipt", "2", 50, None],
+    ],
+)
 def test_a_day_book_voucher_whose_first_line_is_left_out_does_not_join_the_one_before(
-    tmp_path: Path,
+    tmp_path: Path, first: list[object]
 ) -> None:
     rows = [
         ["Day Book"],
@@ -102,7 +109,7 @@ def test_a_day_book_voucher_whose_first_line_is_left_out_does_not_join_the_one_b
         ["Date", "Particulars", "Vch Type", "Vch No.", "Debit", "Credit"],
         ["01-Apr-2024", "Cash", "Receipt", "1", 100, None],
         [None, "Sales", None, None, None, 100],
-        ["02-Apr-2024", None, "Receipt", "2", 50, None],
+        first,
         [None, "Sales", None, None, None, 50],
     ]
     path = write(tmp_path / "daybook.xlsx", rows)

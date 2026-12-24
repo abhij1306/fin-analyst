@@ -87,6 +87,12 @@ class Table:
     above: dict[str, tuple[str, ...]] = field(default_factory=dict)
     said: tuple[str, ...] = ()
 
+    @property
+    def fields(self) -> set[str]:
+        """The fields the file has a column for."""
+        found = {name for _, name in self.headers if name is not None}
+        return found or set(self.profile.columns.values())
+
 
 Found = list[tuple[Worksheet, tuple[int, dict[int, str]]]]
 
@@ -244,7 +250,8 @@ def columns_said(profile: Profile, headers: Sequence[Header]) -> list[str]:
     """The columns a load leaves out, and the fields the file has no column for."""
     unmapped = [repr(text) for text, name in headers if name is None]
     out = [f"columns not mapped (not stored): {', '.join(unmapped)}"] if unmapped else []
-    blank = ", ".join(f.replace("_", " ") for f in profile.absent)
+    found = {name for _, name in headers if name is not None}
+    blank = ", ".join(f.replace("_", " ") for f in profile.absent(found))
     return out + ([f"not in the file, left blank: {blank}"] if blank else [])
 
 
@@ -313,9 +320,9 @@ def read_tables(
 
 
 def returns(book: Workbook, profiles: list[Profile]) -> list[tuple[Profile, Found]]:
-    """The GST returns a workbook holds, each with the profile that fits its sheets best. A sheet
-    whose title or lines name a return is read as that one."""
-    chosen: dict[str, tuple[Profile, Found]] = {}
+    """The GST returns a workbook holds, each with one profile: the one that reads the most of its
+    sheets, then the best fit. A sheet whose title or lines name a return is read as that one."""
+    read: dict[str, dict[str, tuple[Profile, Found]]] = {}
     for sheet in book.worksheets:
         said = return_named(sheet)
         hits = [
@@ -325,11 +332,16 @@ def returns(book: Workbook, profiles: list[Profile]) -> list[tuple[Profile, Foun
         ]
         if not hits:
             continue
-        profile, found = max(hits, key=lambda hit: fit(hit[1], hit[0]))
-        first, sheets = chosen.setdefault(profile.gst_return, (profile, []))
-        if first.name == profile.name:
-            sheets += found
-    return [chosen[r] for r in GST_RETURNS if r in chosen]
+        its = max(hits, key=lambda hit: fit(hit[1], hit[0]))[0].gst_return
+        by_profile = read.setdefault(its, {})
+        for profile, found in hits:
+            if profile.gst_return == its:
+                by_profile.setdefault(profile.name, (profile, []))[1].extend(found)
+    return [
+        max(read[r].values(), key=lambda hit: (len(hit[1]), fit(hit[1], hit[0])))
+        for r in GST_RETURNS
+        if r in read
+    ]
 
 
 def resolve_unit(

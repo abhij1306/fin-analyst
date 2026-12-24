@@ -131,7 +131,7 @@ def trial_balance_rows(table: Table, file_name: str) -> list[TbRow]:
     rows: list[TbRow] = []
     stack: list[tuple[float, int]] = []
     total = None
-    in_columns = bool({"group", "sub_group"} & set(profile.columns.values()))
+    in_columns = bool({"group", "sub_group"} & table.fields)
     for r in table.rows:
         name = text_of(r.cells.get("name"))
         if norm(name) in profile.skip:

@@ -135,13 +135,10 @@ class Profile:
         """The date formats as the messages show them."""
         return " or ".join(self.date_format)
 
-    @property
-    def absent(self) -> list[str]:
-        """The fields worth naming that the profile does not map."""
-        mapped = set(self.columns.values())
-        if any(f.startswith("itc_") for f in mapped):
-            mapped.add("itc")
-        return sorted(EXPECTED.get(self.gst_return or self.kind, set()) - mapped)
+    def absent(self, found: set[str]) -> list[str]:
+        """The fields worth naming that are not among those `found` in a file."""
+        given = found | {"itc"} if any(f.startswith("itc_") for f in found) else found
+        return sorted(EXPECTED.get(self.gst_return or self.kind, set()) - given)
 
 
 def _invalid(name: str, why: str) -> LayoutUnknown:

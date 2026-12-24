@@ -15,6 +15,7 @@ from fin.unread import note
 FIELDS = {
     "registers": (
         "invoice_date", "contract_start", "contract_end", "service_start", "service_end",
+        "booked_on", "dispatched_on", "received_on",
     ),
     "ledger_vouchers": ("date",),
     "bank": ("date",),
